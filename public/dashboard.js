@@ -6,45 +6,80 @@ let currentDesign = {};
 
 let selectedTheme = 'lavender';
 let selectedBgMode = 'theme'; // 'theme' | 'color' | 'gradient' | 'image'
-let selectedRadius = 'rounded'; // 'pill' | 'rounded' | 'square'
+let selectedRadius = 'pill'; // 'pill' | 'rounded' | 'square'
 let selectedStyle = 'solid'; // 'solid' | 'outline' | 'shadow'
 let selectedFont = 'default'; // 'default' | 'serif' | 'display' | 'mono'
 
+// History for Undo / Redo
+const styleHistory = [];
+let historyIndex = -1;
+
+function pushStyleState() {
+  const state = {
+    theme: selectedTheme,
+    bgMode: selectedBgMode,
+    radius: selectedRadius,
+    style: selectedStyle,
+    font: selectedFont,
+    bgColor: document.getElementById('customBgColorText')?.value || '',
+    bgGradient: document.getElementById('customGradientCode')?.value || '',
+    bgImage: document.getElementById('customBgImage')?.value || '',
+    textColor: document.getElementById('customTextColorText')?.value || '',
+    cardBg: document.getElementById('customCardBgText')?.value || ''
+  };
+  if (historyIndex < styleHistory.length - 1) {
+    styleHistory.splice(historyIndex + 1);
+  }
+  styleHistory.push(state);
+  historyIndex = styleHistory.length - 1;
+}
+
+window.undoStyleChange = () => {
+  if (historyIndex > 0) {
+    historyIndex--;
+    applyStyleState(styleHistory[historyIndex]);
+  }
+};
+
+window.redoStyleChange = () => {
+  if (historyIndex < styleHistory.length - 1) {
+    historyIndex++;
+    applyStyleState(styleHistory[historyIndex]);
+  }
+};
+
+function applyStyleState(s) {
+  if (!s) return;
+  selectedTheme = s.theme;
+  selectedBgMode = s.bgMode;
+  selectedRadius = s.radius;
+  selectedStyle = s.style;
+  selectedFont = s.font;
+
+  document.querySelectorAll('.studio-theme-card').forEach(c => c.classList.toggle('active', c.dataset.theme === s.theme));
+  document.querySelectorAll('[data-radius]').forEach(b => b.classList.toggle('active', b.dataset.radius === s.radius));
+  document.querySelectorAll('[data-style]').forEach(b => b.classList.toggle('active', b.dataset.style === s.style));
+  document.querySelectorAll('[data-font]').forEach(b => b.classList.toggle('active', b.dataset.font === s.font));
+
+  switchBgMode(s.bgMode);
+  if (document.getElementById('customBgColorText')) document.getElementById('customBgColorText').value = s.bgColor;
+  if (document.getElementById('customGradientCode')) document.getElementById('customGradientCode').value = s.bgGradient;
+  if (document.getElementById('customBgImage')) document.getElementById('customBgImage').value = s.bgImage;
+  if (document.getElementById('customTextColorText')) document.getElementById('customTextColorText').value = s.textColor;
+  if (document.getElementById('customCardBgText')) document.getElementById('customCardBgText').value = s.cardBg;
+
+  updateLivePreview();
+}
+
 const toast = document.getElementById('toast');
 function showToast(msg = 'Yadda saxlanıldı!') {
+  if (!toast) return;
   toast.textContent = msg;
   toast.style.display = 'block';
   setTimeout(() => { toast.style.display = 'none'; }, 2600);
 }
 
-// Tab navigation
-document.querySelectorAll('.dash-tab').forEach(tabBtn => {
-  tabBtn.addEventListener('click', () => {
-    if (tabBtn.id === 'mobilePreviewTabBtn') {
-      openMobilePreviewDrawer();
-      return;
-    }
-    document.querySelectorAll('.dash-tab').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-
-    tabBtn.classList.add('active');
-    const tabName = tabBtn.dataset.tab;
-    const targetSection = document.getElementById(`tab-${tabName}`);
-    if (targetSection) targetSection.classList.add('active');
-  });
-});
-
-// Mobile Preview Drawer Toggle
-function openMobilePreviewDrawer() {
-  document.getElementById('previewPane').classList.add('active-drawer');
-}
-function closeMobilePreviewDrawer() {
-  document.getElementById('previewPane').classList.remove('active-drawer');
-}
-document.getElementById('floatingPreviewBtn').onclick = openMobilePreviewDrawer;
-document.getElementById('closeMobilePreviewBtn').onclick = closeMobilePreviewDrawer;
-
-// Helper: Media Embed Parser
+// Media Embed Parser
 function getEmbedInfo(url) {
   if (!url) return null;
   const clean = url.trim();
@@ -75,11 +110,12 @@ function escapeHtml(str) {
 function updateLivePreview() {
   if (!currentUser) return;
   const iframe = document.getElementById('previewIframe');
+  if (!iframe) return;
 
-  const displayName = escapeHtml(document.getElementById('profName').value.trim() || currentUser.name || 'Adınız');
+  const displayName = escapeHtml(document.getElementById('profName')?.value.trim() || currentUser.name || 'Adınız');
   const handle = escapeHtml(currentUser.handle);
-  const bio = escapeHtml(document.getElementById('profBio').value.trim() || '');
-  const avatar = document.getElementById('profAvatar').value.trim() || currentProfile.avatar || '/assets/avatar-donika.parker.jpg';
+  const bio = escapeHtml(document.getElementById('profBio')?.value.trim() || '');
+  const avatar = document.getElementById('profAvatar')?.value.trim() || currentProfile.avatar || '/assets/avatar-donika.parker.jpg';
   const theme = `theme-${selectedTheme}`;
 
   const radiusClass = `btn-radius-${selectedRadius}`;
@@ -89,34 +125,34 @@ function updateLivePreview() {
   // Custom background and colors
   let customInlineStyles = '';
   if (selectedBgMode === 'color') {
-    const col = document.getElementById('customBgColorText').value.trim();
+    const col = document.getElementById('customBgColorText')?.value.trim();
     if (col) customInlineStyles += `background: ${col} !important;`;
   } else if (selectedBgMode === 'gradient') {
-    const grad = document.getElementById('customGradientCode').value.trim();
+    const grad = document.getElementById('customGradientCode')?.value.trim();
     if (grad) customInlineStyles += `background: ${grad} !important;`;
   } else if (selectedBgMode === 'image') {
-    const imgUrl = document.getElementById('customBgImage').value.trim();
+    const imgUrl = document.getElementById('customBgImage')?.value.trim();
     if (imgUrl) customInlineStyles += `background: url('${imgUrl}') center/cover no-repeat fixed !important;`;
   }
 
-  const customText = document.getElementById('customTextColorText').value.trim();
+  const customText = document.getElementById('customTextColorText')?.value.trim();
   if (customText) {
     customInlineStyles += `--primary: ${customText}; --text-muted: ${customText}cc; color: ${customText} !important;`;
   }
-  const customCard = document.getElementById('customCardBgText').value.trim();
+  const customCard = document.getElementById('customCardBgText')?.value.trim();
   if (customCard) {
     customInlineStyles += `--card-bg: ${customCard};`;
   }
 
   // Social Icons
   const socials = {
-    website: document.getElementById('socWebsite').value.trim(),
-    instagram: document.getElementById('socInstagram').value.trim(),
-    youtube: document.getElementById('socYoutube').value.trim(),
-    tiktok: document.getElementById('socTiktok').value.trim(),
-    twitter: document.getElementById('socTwitter').value.trim(),
-    linkedin: document.getElementById('socLinkedin').value.trim(),
-    email: document.getElementById('socEmail').value.trim()
+    website: document.getElementById('socWebsite')?.value.trim() || '',
+    instagram: document.getElementById('socInstagram')?.value.trim() || '',
+    youtube: document.getElementById('socYoutube')?.value.trim() || '',
+    tiktok: document.getElementById('socTiktok')?.value.trim() || '',
+    twitter: document.getElementById('socTwitter')?.value.trim() || '',
+    linkedin: document.getElementById('socLinkedin')?.value.trim() || '',
+    email: document.getElementById('socEmail')?.value.trim() || ''
   };
 
   const socialIcons = [];
@@ -289,7 +325,7 @@ function updateLivePreview() {
           <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="link-card">
             <div class="link-card-content">
               <span class="link-icon">🎬</span>
-              <div><div class="link-title">${escapeHtml(l.title || 'Videoya bax')}</div></div>
+              <div><div class="link-title">${escapeHtml(l.title || l.url)}</div></div>
             </div>
             <span class="link-arrow">→</span>
           </a>
@@ -565,7 +601,7 @@ function updateLivePreview() {
   <style>
     body.is-preview-mode { padding: 0; margin: 0; min-height: 100vh; }
     body.is-preview-mode .top-bar { display: none !important; }
-    body.is-preview-mode .profile-container { padding-top: 18px; min-height: 100vh; }
+    body.is-preview-mode .profile-container { padding-top: 24px; min-height: 100vh; }
   </style>
 </head>
 <body class="${theme} ${radiusClass} ${styleClass} ${fontClass} is-preview-mode" ${customInlineStyles ? `style="${customInlineStyles}"` : ''}>
@@ -665,53 +701,61 @@ async function loadData() {
       currentDesign = {};
     }
 
-    // Header updates
-    document.getElementById('userNameDisplay').textContent = currentUser.name;
-    document.getElementById('badgeHandle').textContent = `links.wwa.az/@${currentUser.handle}`;
-    document.getElementById('openNewTabBtn').href = `/${currentUser.handle}`;
-    document.getElementById('previewExtBtn').href = `/${currentUser.handle}`;
-    
+    // Top status displays
+    const fullHandle = `links.wwa.az/@${currentUser.handle}`;
+    const badgeHandle = document.getElementById('badgeHandle');
+    if (badgeHandle) badgeHandle.textContent = fullHandle;
+
+    const phoneUrlText = document.getElementById('phoneUrlText');
+    if (phoneUrlText) phoneUrlText.textContent = fullHandle;
+
+    const sidebarUserAvatarLink = document.getElementById('sidebarUserAvatarLink');
+    if (sidebarUserAvatarLink) sidebarUserAvatarLink.href = `/${currentUser.handle}`;
+
     if (currentProfile.avatar) {
-      document.getElementById('headerUserAvatar').src = currentProfile.avatar;
-      document.getElementById('profAvatarPreview').src = currentProfile.avatar;
+      const headerUserAvatar = document.getElementById('headerUserAvatar');
+      if (headerUserAvatar) headerUserAvatar.src = currentProfile.avatar;
+
+      const accHeaderAvatarThumb = document.getElementById('accHeaderAvatarThumb');
+      if (accHeaderAvatarThumb) accHeaderAvatarThumb.src = currentProfile.avatar;
     }
 
-    // Profile Tab Inputs
-    document.getElementById('profName').value = currentUser.name || '';
-    document.getElementById('profAvatar').value = currentProfile.avatar || '';
-    document.getElementById('profBio').value = currentProfile.bio || '';
+    // Profile Inputs
+    if (document.getElementById('profName')) document.getElementById('profName').value = currentUser.name || '';
+    if (document.getElementById('profAvatar')) document.getElementById('profAvatar').value = currentProfile.avatar || '';
+    if (document.getElementById('profBio')) document.getElementById('profBio').value = currentProfile.bio || '';
 
     let socials = {};
     try { socials = JSON.parse(currentProfile.socials || '{}'); } catch {}
-    document.getElementById('socInstagram').value = socials.instagram || '';
-    document.getElementById('socYoutube').value = socials.youtube || '';
-    document.getElementById('socTiktok').value = socials.tiktok || '';
-    document.getElementById('socTwitter').value = socials.twitter || '';
-    document.getElementById('socLinkedin').value = socials.linkedin || '';
-    document.getElementById('socWebsite').value = socials.website || '';
-    document.getElementById('socEmail').value = socials.email || '';
+    if (document.getElementById('socInstagram')) document.getElementById('socInstagram').value = socials.instagram || '';
+    if (document.getElementById('socYoutube')) document.getElementById('socYoutube').value = socials.youtube || '';
+    if (document.getElementById('socTiktok')) document.getElementById('socTiktok').value = socials.tiktok || '';
+    if (document.getElementById('socTwitter')) document.getElementById('socTwitter').value = socials.twitter || '';
+    if (document.getElementById('socLinkedin')) document.getElementById('socLinkedin').value = socials.linkedin || '';
+    if (document.getElementById('socWebsite')) document.getElementById('socWebsite').value = socials.website || '';
+    if (document.getElementById('socEmail')) document.getElementById('socEmail').value = socials.email || '';
 
-    // Design Tab Inputs
+    // Design Inputs
     selectedTheme = currentProfile.theme || 'lavender';
-    document.querySelectorAll('.theme-pill').forEach(pill => {
+    document.querySelectorAll('.studio-theme-card').forEach(pill => {
       pill.classList.toggle('active', pill.dataset.theme === selectedTheme);
     });
 
     selectedBgMode = currentDesign.bgType || 'theme';
     switchBgMode(selectedBgMode);
 
-    if (currentDesign.bgColor) {
-      document.getElementById('customBgColor').value = currentDesign.bgColor;
+    if (currentDesign.bgColor && document.getElementById('customBgColorText')) {
       document.getElementById('customBgColorText').value = currentDesign.bgColor;
+      if (document.getElementById('customBgColorPick')) document.getElementById('customBgColorPick').value = currentDesign.bgColor;
     }
-    if (currentDesign.bgGradient) {
+    if (currentDesign.bgGradient && document.getElementById('customGradientCode')) {
       document.getElementById('customGradientCode').value = currentDesign.bgGradient;
     }
-    if (currentDesign.bgImage) {
+    if (currentDesign.bgImage && document.getElementById('customBgImage')) {
       document.getElementById('customBgImage').value = currentDesign.bgImage;
     }
 
-    selectedRadius = currentDesign.btnRadius || 'rounded';
+    selectedRadius = currentDesign.btnRadius || 'pill';
     document.querySelectorAll('[data-radius]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.radius === selectedRadius);
     });
@@ -726,15 +770,16 @@ async function loadData() {
       btn.classList.toggle('active', btn.dataset.font === selectedFont);
     });
 
-    if (currentDesign.customTextColor) {
-      document.getElementById('customTextColor').value = currentDesign.customTextColor;
+    if (currentDesign.customTextColor && document.getElementById('customTextColorText')) {
       document.getElementById('customTextColorText').value = currentDesign.customTextColor;
+      if (document.getElementById('customTextColorPick')) document.getElementById('customTextColorPick').value = currentDesign.customTextColor;
     }
-    if (currentDesign.customCardBg) {
-      document.getElementById('customCardBg').value = currentDesign.customCardBg;
+    if (currentDesign.customCardBg && document.getElementById('customCardBgText')) {
       document.getElementById('customCardBgText').value = currentDesign.customCardBg;
+      if (document.getElementById('customCardBgPick')) document.getElementById('customCardBgPick').value = currentDesign.customCardBg;
     }
 
+    pushStyleState();
     renderLinks();
     updateLivePreview();
   } catch (err) {
@@ -745,90 +790,36 @@ async function loadData() {
 // Background Mode Tab Switcher
 function switchBgMode(mode) {
   selectedBgMode = mode;
-  document.querySelectorAll('.bg-mode-btn').forEach(btn => {
+  document.querySelectorAll('.bg-mode-btn-sm').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.bgmode === mode);
   });
-  document.getElementById('bgPanelTheme').style.display = (mode === 'theme') ? 'block' : 'none';
-  document.getElementById('bgPanelColor').style.display = (mode === 'color') ? 'block' : 'none';
-  document.getElementById('bgPanelGradient').style.display = (mode === 'gradient') ? 'block' : 'none';
-  document.getElementById('bgPanelImage').style.display = (mode === 'image') ? 'block' : 'none';
+
+  const customBgColorWrap = document.getElementById('customBgColorWrap');
+  const customGradientWrap = document.getElementById('customGradientWrap');
+  const customImageWrap = document.getElementById('customImageWrap');
+
+  if (customBgColorWrap) customBgColorWrap.style.display = mode === 'color' ? 'block' : 'none';
+  if (customGradientWrap) customGradientWrap.style.display = mode === 'gradient' ? 'block' : 'none';
+  if (customImageWrap) customImageWrap.style.display = mode === 'image' ? 'block' : 'none';
+
   updateLivePreview();
 }
 
-document.querySelectorAll('.bg-mode-btn').forEach(btn => {
-  btn.addEventListener('click', () => switchBgMode(btn.dataset.bgmode));
-});
-
-// Real-Time Keystroke Listeners for Inputs
-['profName', 'profBio', 'profAvatar'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    if (id === 'profAvatar') {
-      const av = document.getElementById(id).value.trim();
-      if (av) {
-        document.getElementById('profAvatarPreview').src = av;
-        document.getElementById('headerUserAvatar').src = av;
-      }
-    }
-    updateLivePreview();
+document.querySelectorAll('.bg-mode-btn-sm').forEach(btn => {
+  btn.addEventListener('click', () => {
+    switchBgMode(btn.dataset.bgmode);
+    pushStyleState();
   });
 });
 
-['socInstagram', 'socYoutube', 'socTiktok', 'socTwitter', 'socLinkedin', 'socWebsite', 'socEmail'].forEach(id => {
-  document.getElementById(id).addEventListener('input', updateLivePreview);
-});
-
-// Color Pickers & Synced inputs
-document.getElementById('customBgColor').addEventListener('input', (e) => {
-  document.getElementById('customBgColorText').value = e.target.value;
-  updateLivePreview();
-});
-document.getElementById('customBgColorText').addEventListener('input', (e) => {
-  document.getElementById('customBgColor').value = e.target.value;
-  updateLivePreview();
-});
-window.setSolidColor = (hex) => {
-  document.getElementById('customBgColor').value = hex;
-  document.getElementById('customBgColorText').value = hex;
-  updateLivePreview();
-};
-
-document.getElementById('customGradientCode').addEventListener('input', updateLivePreview);
-document.getElementById('customBgImage').addEventListener('input', updateLivePreview);
-
-document.getElementById('customTextColor').addEventListener('input', (e) => {
-  document.getElementById('customTextColorText').value = e.target.value;
-  updateLivePreview();
-});
-document.getElementById('customTextColorText').addEventListener('input', (e) => {
-  document.getElementById('customTextColor').value = e.target.value;
-  updateLivePreview();
-});
-document.getElementById('customCardBg').addEventListener('input', (e) => {
-  document.getElementById('customCardBgText').value = e.target.value;
-  updateLivePreview();
-});
-document.getElementById('customCardBgText').addEventListener('input', (e) => {
-  document.getElementById('customCardBg').value = e.target.value;
-  updateLivePreview();
-});
-
-// Gradient Presets
-document.querySelectorAll('.gradient-card').forEach(card => {
-  card.addEventListener('click', () => {
-    document.querySelectorAll('.gradient-card').forEach(c => c.classList.remove('active'));
-    card.classList.add('active');
-    document.getElementById('customGradientCode').value = card.dataset.gradient;
-    updateLivePreview();
-  });
-});
-
-// Radius, Style, Font Buttons with Immediate Live Update
+// Radius, Style, Font Button Listeners
 document.querySelectorAll('[data-radius]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-radius]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     selectedRadius = btn.dataset.radius;
     updateLivePreview();
+    pushStyleState();
   });
 });
 
@@ -838,6 +829,7 @@ document.querySelectorAll('[data-style]').forEach(btn => {
     btn.classList.add('active');
     selectedStyle = btn.dataset.style;
     updateLivePreview();
+    pushStyleState();
   });
 });
 
@@ -847,108 +839,255 @@ document.querySelectorAll('[data-font]').forEach(btn => {
     btn.classList.add('active');
     selectedFont = btn.dataset.font;
     updateLivePreview();
+    pushStyleState();
   });
 });
 
-// Theme Selector with Immediate Live Update
-document.getElementById('themeOptions').addEventListener('click', (e) => {
-  const pill = e.target.closest('.theme-pill');
-  if (!pill) return;
-  document.querySelectorAll('.theme-pill').forEach(p => p.classList.remove('active'));
-  pill.classList.add('active');
-  selectedTheme = pill.dataset.theme;
-  updateLivePreview();
-});
+// Theme Selector
+const themeOptions = document.getElementById('themeOptions');
+if (themeOptions) {
+  themeOptions.addEventListener('click', (e) => {
+    const card = e.target.closest('.studio-theme-card');
+    if (!card) return;
+    document.querySelectorAll('.studio-theme-card').forEach(p => p.classList.remove('active'));
+    card.classList.add('active');
+    selectedTheme = card.dataset.theme;
+    updateLivePreview();
+    pushStyleState();
+  });
+}
+
+// Device View Switcher (Mobile vs Desktop)
+window.switchDeviceView = (mode) => {
+  const wrap = document.getElementById('canvasViewportWrap');
+  const btnMobile = document.getElementById('btnViewMobile');
+  const btnDesktop = document.getElementById('btnViewDesktop');
+  if (mode === 'desktop') {
+    wrap?.classList.add('view-desktop');
+    btnDesktop?.classList.add('active');
+    btnMobile?.classList.remove('active');
+  } else {
+    wrap?.classList.remove('view-desktop');
+    btnMobile?.classList.add('active');
+    btnDesktop?.classList.remove('active');
+  }
+};
+
+// Add Tab Prompt
+window.openAddTabPrompt = () => {
+  const name = prompt('Yeni tab adı daxil edin (Məs: Portfel, Məhsullar):', '');
+  if (name && name.trim()) {
+    openCreateModal('tabs');
+    const titleInput = document.getElementById('moduleTitle');
+    if (titleInput) titleInput.value = name.trim();
+  }
+};
+
+// Media Gallery
+window.openMediaGallery = () => {
+  openCreateModal('image');
+};
+
+// Quick Paste in Bar
+window.handleQuickPasteKey = async (e) => {
+  if (e.key === 'Enter') {
+    const val = e.target.value.trim();
+    if (!val) return;
+    let type = 'url';
+    if (val.includes('youtube.com') || val.includes('youtu.be') || val.includes('vimeo.com')) type = 'video';
+    else if (val.includes('spotify.com') || val.includes('soundcloud.com')) type = 'audio';
+    else if (val.includes('instagram.com')) type = 'instagram';
+
+    try {
+      const res = await fetch('/api/user/links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type,
+          title: val,
+          url: val,
+          icon: type === 'video' ? '🎬' : (type === 'audio' ? '🎵' : '🔗')
+        })
+      });
+      if (res.ok) {
+        e.target.value = '';
+        showToast('Yeni blok əlavə edildi!');
+        await reloadLinks();
+        updateLivePreview();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+};
+
+// Publish Button Handler
+window.handlePublishClick = () => {
+  copyHandleLink();
+  showToast('Səhifəniz canlıdır! Link kopyalandı ⚡');
+  if (currentUser) {
+    const fullUrl = `${window.location.origin}/${currentUser.handle}`;
+    window.open(fullUrl, '_blank');
+  }
+};
 
 // Save Design Form
-document.getElementById('designForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const saveBtn = document.getElementById('saveDesignBtn');
-  saveBtn.disabled = true;
-  saveBtn.textContent = 'Saxlanılır...';
+const designForm = document.getElementById('designForm');
+if (designForm) {
+  designForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const saveBtn = document.getElementById('saveDesignBtn');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saxlanılır...';
+    }
 
-  const designPayload = {
-    bgType: selectedBgMode,
-    bgColor: document.getElementById('customBgColorText').value.trim(),
-    bgGradient: document.getElementById('customGradientCode').value.trim(),
-    bgImage: document.getElementById('customBgImage').value.trim(),
-    btnRadius: selectedRadius,
-    btnStyle: selectedStyle,
-    fontFamily: selectedFont,
-    customTextColor: document.getElementById('customTextColorText').value.trim(),
-    customCardBg: document.getElementById('customCardBgText').value.trim()
-  };
+    const designPayload = {
+      bgType: selectedBgMode,
+      bgColor: document.getElementById('customBgColorText')?.value.trim() || '',
+      bgGradient: document.getElementById('customGradientCode')?.value.trim() || '',
+      bgImage: document.getElementById('customBgImage')?.value.trim() || '',
+      btnRadius: selectedRadius,
+      btnStyle: selectedStyle,
+      fontFamily: selectedFont,
+      customTextColor: document.getElementById('customTextColorText')?.value.trim() || '',
+      customCardBg: document.getElementById('customCardBgText')?.value.trim() || ''
+    };
 
-  try {
-    const res = await fetch('/api/user/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        theme: selectedTheme,
-        design: designPayload
-      })
-    });
-    if (!res.ok) throw new Error('Dizayn saxlanılmadı.');
-    showToast('Dizayn uğurla yadda saxlanıldı!');
-    currentDesign = designPayload;
-    updateLivePreview();
-  } catch (err) {
-    alert(err.message);
-  } finally {
-    saveBtn.disabled = false;
-    saveBtn.textContent = '💾 Dizaynı yadda saxla';
-  }
-});
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          theme: selectedTheme,
+          design: designPayload
+        })
+      });
+      if (!res.ok) throw new Error('Dizayn saxlanılmadı.');
+      showToast('Dizayn uğurla yadda saxlanıldı!');
+      currentDesign = designPayload;
+      updateLivePreview();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Dizaynı yadda saxla';
+      }
+    }
+  });
+}
 
-// Save Profile Form
-document.getElementById('profileForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const saveBtn = document.getElementById('saveProfileBtn');
-  saveBtn.disabled = true;
-  saveBtn.textContent = 'Saxlanılır...';
+// Save Profile Form (Header Accordion)
+const profileForm = document.getElementById('profileForm');
+if (profileForm) {
+  profileForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const saveBtn = document.getElementById('saveProfileBtn');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saxlanılır...';
+    }
 
+    const payload = {
+      name: document.getElementById('profName')?.value.trim() || '',
+      avatar: document.getElementById('profAvatar')?.value.trim() || '',
+      bio: document.getElementById('profBio')?.value.trim() || '',
+      theme: selectedTheme
+    };
+
+    try {
+      const res = await fetch('/api/user/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('Profil saxlanılmadı.');
+      showToast('Profil uğurla yeniləndi!');
+      currentUser.name = payload.name;
+      if (payload.avatar) {
+        const headerAvatar = document.getElementById('headerUserAvatar');
+        if (headerAvatar) headerAvatar.src = payload.avatar;
+        const accAvatar = document.getElementById('accHeaderAvatarThumb');
+        if (accAvatar) accAvatar.src = payload.avatar;
+      }
+      updateLivePreview();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Yadda saxla';
+      }
+    }
+  });
+}
+
+// Quick Socials Saver
+window.saveSocialsQuick = async () => {
   const payload = {
-    name: document.getElementById('profName').value.trim(),
-    avatar: document.getElementById('profAvatar').value.trim(),
-    bio: document.getElementById('profBio').value.trim(),
-    theme: selectedTheme,
     socials: {
-      instagram: document.getElementById('socInstagram').value.trim(),
-      youtube: document.getElementById('socYoutube').value.trim(),
-      tiktok: document.getElementById('socTiktok').value.trim(),
-      twitter: document.getElementById('socTwitter').value.trim(),
-      linkedin: document.getElementById('socLinkedin').value.trim(),
-      website: document.getElementById('socWebsite').value.trim(),
-      email: document.getElementById('socEmail').value.trim()
+      instagram: document.getElementById('socInstagram')?.value.trim() || '',
+      youtube: document.getElementById('socYoutube')?.value.trim() || '',
+      tiktok: document.getElementById('socTiktok')?.value.trim() || '',
+      twitter: document.getElementById('socTwitter')?.value.trim() || '',
+      linkedin: document.getElementById('socLinkedin')?.value.trim() || '',
+      website: document.getElementById('socWebsite')?.value.trim() || '',
+      email: document.getElementById('socEmail')?.value.trim() || ''
     }
   };
-
   try {
-    const res = await fetch('/api/user/profile', {
+    await fetch('/api/user/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (!res.ok) throw new Error('Profil saxlanılmadı.');
-    showToast('Profil uğurla yeniləndi!');
-    currentUser.name = payload.name;
-    document.getElementById('userNameDisplay').textContent = currentUser.name;
+    showToast('Sosial şəbəkələr saxlanıldı!');
     updateLivePreview();
   } catch (err) {
     alert(err.message);
-  } finally {
-    saveBtn.disabled = false;
-    saveBtn.textContent = '💾 Profili yadda saxla';
   }
-});
+};
 
-// Render Links / Modules List
+window.saveAnnouncementQuick = () => {
+  const text = document.getElementById('announcementText')?.value.trim();
+  if (text) {
+    // Add as marquee or sticky note block
+    fetch('/api/user/links', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'marquee', title: text })
+    }).then(() => {
+      showToast('Elan profilə əlavə edildi!');
+      reloadLinks();
+      updateLivePreview();
+    });
+  }
+};
+
+window.saveFooterQuick = () => {
+  showToast('Footer məlumatı yeniləndi!');
+};
+
+// Filter Styles Accordion
+window.filterStylesMenu = (query) => {
+  const q = (query || '').toLowerCase().trim();
+  document.querySelectorAll('.studio-style-accordion').forEach(acc => {
+    const text = acc.innerText.toLowerCase();
+    acc.style.display = text.includes(q) ? 'block' : 'none';
+  });
+};
+
+// Render Links / Modules List in Left Pane
 function renderLinks() {
   const container = document.getElementById('linksList');
-  document.getElementById('moduleCountBadge').textContent = currentLinks.length;
+  const badge = document.getElementById('moduleCountBadge');
+  if (badge) badge.textContent = currentLinks.length;
+
+  if (!container) return;
 
   if (!currentLinks.length) {
-    container.innerHTML = '<div style="text-align:center;padding:36px 16px;color:#94a3b8;font-size:14px;background:#fafafc;border-radius:16px;border:1px dashed #cbd5e1;">Hələ heç bir modul əlavə etməmisiniz. Yuxarıdakı kartlardan istifadə edərək ilk keçid, kart, mətn və ya videonuzu əlavə edin!</div>';
+    container.innerHTML = '<div style="text-align:center;padding:24px 12px;color:#94a3b8;font-size:13px;background:#fafafc;border-radius:12px;border:1px dashed #cbd5e1;">Hələ heç bir blok əlavə etməmisiniz. Yuxarıdakı "Add block" düyməsindən istifadə edin!</div>';
     return;
   }
 
@@ -973,11 +1112,11 @@ function renderLinks() {
     } else if (type === 'discount') {
       badgeClass = 'badge-discount'; badgeLabel = 'Endirim Kodu'; defaultIcon = '🏷️';
     } else if (type === 'email') {
-      badgeClass = 'badge-email'; badgeLabel = 'Email Button'; defaultIcon = '✉️';
+      badgeClass = 'badge-email'; badgeLabel = 'Email'; defaultIcon = '✉️';
     } else if (type === 'file') {
-      badgeClass = 'badge-file'; badgeLabel = 'File Button'; defaultIcon = '📄';
+      badgeClass = 'badge-file'; badgeLabel = 'Fayl'; defaultIcon = '📄';
     } else if (type === 'image') {
-      badgeClass = 'badge-card'; badgeLabel = 'Image Button'; defaultIcon = '🖼️';
+      badgeClass = 'badge-card'; badgeLabel = 'Şəkil'; defaultIcon = '🖼️';
     } else if (type === 'audio') {
       badgeClass = 'badge-audio'; badgeLabel = 'Audio'; defaultIcon = '🎵';
     } else if (type === 'video') {
@@ -985,7 +1124,7 @@ function renderLinks() {
     } else if (type === 'resume') {
       badgeClass = 'badge-resume'; badgeLabel = 'Resume'; defaultIcon = '💼';
     } else if (type === 'instagram') {
-      badgeClass = 'badge-instagram'; badgeLabel = 'Instagram Sync'; defaultIcon = '📷';
+      badgeClass = 'badge-instagram'; badgeLabel = 'Instagram'; defaultIcon = '📷';
     } else if (type === 'sticky_note') {
       badgeClass = 'badge-sticky'; badgeLabel = 'Sticky Note'; defaultIcon = '📌';
     } else if (type === 'timeline') {
@@ -997,25 +1136,25 @@ function renderLinks() {
     } else if (type === 'form') {
       badgeClass = 'badge-form'; badgeLabel = 'Form'; defaultIcon = '📝';
     } else if (type === 'collect_emails') {
-      badgeClass = 'badge-capture'; badgeLabel = 'Collect Emails'; defaultIcon = '📬';
+      badgeClass = 'badge-capture'; badgeLabel = 'Bülleten'; defaultIcon = '📬';
     } else if (type === 'donate') {
       badgeClass = 'badge-donate'; badgeLabel = 'Donate'; defaultIcon = '☕';
     } else if (type === 'follow') {
       badgeClass = 'badge-follow'; badgeLabel = 'Follow'; defaultIcon = '👥';
     } else if (type === 'booking') {
-      badgeClass = 'badge-booking'; badgeLabel = 'Booking Calendar'; defaultIcon = '📅';
+      badgeClass = 'badge-booking'; badgeLabel = 'Booking'; defaultIcon = '📅';
     } else if (type === 'countdown') {
       badgeClass = 'badge-countdown'; badgeLabel = 'Countdown'; defaultIcon = '⏳';
     } else if (type === 'faq') {
       badgeClass = 'badge-faq'; badgeLabel = 'FAQ'; defaultIcon = '❓';
     } else if (type === 'testimonials') {
-      badgeClass = 'badge-testimonial'; badgeLabel = 'Testimonials'; defaultIcon = '⭐';
+      badgeClass = 'badge-testimonial'; badgeLabel = 'Rəy'; defaultIcon = '⭐';
     } else if (type === 'heading') {
       badgeClass = 'badge-heading'; badgeLabel = 'Heading'; defaultIcon = '🏷️';
     } else if (type === 'folder') {
       badgeClass = 'badge-folder'; badgeLabel = 'Folder'; defaultIcon = '📁';
     } else if (type === 'tabs') {
-      badgeClass = 'badge-tabs'; badgeLabel = 'New Tab'; defaultIcon = '📑';
+      badgeClass = 'badge-tabs'; badgeLabel = 'Tab'; defaultIcon = '📑';
     }
 
     const img = l.image_url || l.thumbnail;
@@ -1023,15 +1162,15 @@ function renderLinks() {
       ? `<img src="${escapeHtml(img)}" alt="" onerror="this.onerror=null;this.src='/assets/iiamj-post1.png';">`
       : (l.icon || defaultIcon);
 
-    const titleDisplay = escapeHtml(l.title || (type === 'divider' ? 'Ayırıcı Xətt' : l.url || 'Modul'));
+    const titleDisplay = escapeHtml(l.title || (type === 'divider' ? 'Ayırıcı Xətt' : l.url || 'Blok'));
     const urlDisplay = l.url ? escapeHtml(l.url) : (l.description ? escapeHtml(l.description) : '');
 
     return `
       <div class="dash-link-card ${l.active ? '' : 'inactive'}" data-id="${l.id}">
         <div class="dash-link-left">
           <div class="dash-reorder-btns">
-            <button class="reorder-btn" onclick="moveModuleUp(${idx})" ${idx === 0 ? 'disabled style="opacity:0.3;"' : ''} title="Yuxarı qaldır">▲</button>
-            <button class="reorder-btn" onclick="moveModuleDown(${idx})" ${idx === currentLinks.length - 1 ? 'disabled style="opacity:0.3;"' : ''} title="Aşağı endir">▼</button>
+            <button class="reorder-btn" onclick="moveModuleUp(${idx})" ${idx === 0 ? 'disabled style="opacity:0.3;"' : ''} title="Yuxarı">▲</button>
+            <button class="reorder-btn" onclick="moveModuleDown(${idx})" ${idx === currentLinks.length - 1 ? 'disabled style="opacity:0.3;"' : ''} title="Aşağı">▼</button>
           </div>
           <div class="dash-link-icon">${iconDisplay}</div>
           <div class="dash-link-info">
@@ -1045,7 +1184,7 @@ function renderLinks() {
         </div>
         <div class="dash-link-actions">
           <button class="icon-btn" onclick="toggleLinkActive(${l.id}, ${l.active ? 0 : 1})" title="${l.active ? 'Deaktiv et' : 'Aktiv et'}">
-            ${l.active ? '🟢 Aktiv' : '⚪ Qeyri-aktiv'}
+            ${l.active ? '🟢' : '⚪'}
           </button>
           <button class="icon-btn" onclick="editModule(${l.id})" title="Redaktə et">✏️</button>
           <button class="icon-btn delete" onclick="deleteLink(${l.id})" title="Sil">🗑️</button>
@@ -1088,12 +1227,36 @@ async function syncOrder() {
   }
 }
 
-// Module Quick Adder Category Filter
-window.filterModQuickAdder = (cat) => {
-  document.querySelectorAll('.btn-filter-mod').forEach(b => {
-    b.classList.toggle('active', b.dataset.modcat === cat);
+// ==========================================================================
+// Add Block Modal Picker Functions
+// ==========================================================================
+window.openAddBlockPicker = () => {
+  const modal = document.getElementById('addBlockModal');
+  if (modal) modal.style.display = 'flex';
+};
+
+window.closeAddBlockPicker = () => {
+  const modal = document.getElementById('addBlockModal');
+  if (modal) modal.style.display = 'none';
+};
+
+window.selectBlockFromPicker = (type) => {
+  closeAddBlockPicker();
+  openCreateModal(type);
+};
+
+window.filterAddBlockCards = (query) => {
+  const q = (query || '').toLowerCase().trim();
+  document.querySelectorAll('#liinksModulesGrid .n5AVp7639ozl25kzU_p9').forEach(btn => {
+    const text = btn.innerText.toLowerCase();
+    btn.style.display = text.includes(q) ? 'flex' : 'none';
   });
-  document.querySelectorAll('#quickModGrid .quick-mod-card').forEach(card => {
+};
+
+window.filterAddBlockCat = (cat, btn) => {
+  document.querySelectorAll('.picker-cat-pills .cat-pill').forEach(p => p.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.querySelectorAll('#liinksModulesGrid .n5AVp7639ozl25kzU_p9').forEach(card => {
     if (cat === 'all' || card.dataset.cat === cat) {
       card.style.display = 'flex';
     } else {
@@ -1102,7 +1265,9 @@ window.filterModQuickAdder = (cat) => {
   });
 };
 
+// ==========================================================================
 // Modal Form & Dynamic Fields Handling
+// ==========================================================================
 const modal = document.getElementById('moduleModal');
 const moduleForm = document.getElementById('moduleForm');
 const moduleTypeSelect = document.getElementById('moduleTypeSelect');
@@ -1129,13 +1294,12 @@ const lblDesc = document.getElementById('lblDesc');
 const lblImage = document.getElementById('lblImage');
 
 function updateModalFieldsForType(type) {
-  // Reset all field displays
-  fGroupTitle.style.display = 'block';
-  fGroupUrl.style.display = 'block';
-  fGroupDesc.style.display = 'none';
-  fGroupImage.style.display = 'none';
-  fGroupIcon.style.display = 'none';
-  fGroupGrid.style.display = 'none';
+  if (fGroupTitle) fGroupTitle.style.display = 'block';
+  if (fGroupUrl) fGroupUrl.style.display = 'block';
+  if (fGroupDesc) fGroupDesc.style.display = 'none';
+  if (fGroupImage) fGroupImage.style.display = 'none';
+  if (fGroupIcon) fGroupIcon.style.display = 'none';
+  if (fGroupGrid) fGroupGrid.style.display = 'none';
 
   if (fGroupExtraCode) fGroupExtraCode.style.display = 'none';
   if (fGroupExtraDate) fGroupExtraDate.style.display = 'none';
@@ -1146,169 +1310,172 @@ function updateModalFieldsForType(type) {
   if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'none';
   if (fGroupExtraColor) fGroupExtraColor.style.display = 'none';
 
-  document.getElementById('moduleUrl').required = false;
+  const urlInput = document.getElementById('moduleUrl');
+  if (urlInput) urlInput.required = false;
 
-  // Defaults
-  lblTitle.textContent = 'Başlıq';
-  lblUrl.textContent = 'Keçid (URL)';
-  lblDesc.textContent = 'Açıqlama / Təsvir';
-  lblImage.textContent = 'Şəkil URL-i';
+  if (lblTitle) lblTitle.textContent = 'Başlıq';
+  if (lblUrl) lblUrl.textContent = 'Keçid (URL)';
+  if (lblDesc) lblDesc.textContent = 'Açıqlama / Təsvir';
+  if (lblImage) lblImage.textContent = 'Şəkil URL-i';
 
   if (type === 'link' || type === 'url') {
-    lblTitle.textContent = 'Düymə Başlığı';
-    lblUrl.textContent = 'Keçid (URL)';
-    fGroupIcon.style.display = 'block';
-    document.getElementById('moduleUrl').required = true;
+    if (lblTitle) lblTitle.textContent = 'Düymə Başlığı';
+    if (lblUrl) lblUrl.textContent = 'Keçid (URL)';
+    if (fGroupIcon) fGroupIcon.style.display = 'block';
+    if (urlInput) urlInput.required = true;
   } else if (type === 'discount') {
-    lblTitle.textContent = 'Təklif / Brend Başlığı';
-    lblUrl.textContent = 'Mağaza / Təklif Keçidi (URL)';
-    lblDesc.textContent = 'Endirim Qaydası və ya Açıqlaması';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Təklif / Brend Başlığı';
+    if (lblUrl) lblUrl.textContent = 'Mağaza / Təklif Keçidi (URL)';
+    if (lblDesc) lblDesc.textContent = 'Endirim Qaydası və ya Açıqlaması';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
     if (fGroupExtraCode) fGroupExtraCode.style.display = 'block';
   } else if (type === 'email') {
-    lblTitle.textContent = 'Düymə Başlığı (Məs: Mənə email yazın)';
-    lblUrl.textContent = 'Email Ünvanı (Məs: info@example.com)';
-    lblDesc.textContent = 'Əlavə qeyd və ya açıqlama';
-    fGroupDesc.style.display = 'block';
-    document.getElementById('moduleUrl').required = true;
+    if (lblTitle) lblTitle.textContent = 'Düymə Başlığı (Məs: Email yaz)';
+    if (lblUrl) lblUrl.textContent = 'Email Ünvanı (Məs: info@example.com)';
+    if (lblDesc) lblDesc.textContent = 'Əlavə qeyd və ya açıqlama';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
+    if (urlInput) urlInput.required = true;
   } else if (type === 'file') {
-    lblTitle.textContent = 'Faylın Adı (Məs: Portfel PDF, CV)';
-    lblUrl.textContent = 'Faylın Yükləmə Linki (URL)';
-    lblDesc.textContent = 'Fayl haqqında qısa məlumat (Format, ölçü)';
-    fGroupDesc.style.display = 'block';
-    document.getElementById('moduleUrl').required = true;
+    if (lblTitle) lblTitle.textContent = 'Faylın Adı (Məs: Portfel PDF, CV)';
+    if (lblUrl) lblUrl.textContent = 'Faylın Yükləmə Linki (URL)';
+    if (lblDesc) lblDesc.textContent = 'Fayl haqqında qısa məlumat (Format, ölçü)';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
+    if (urlInput) urlInput.required = true;
   } else if (type === 'card' || type === 'image' || type === 'banner') {
-    lblTitle.textContent = 'Şəkil / Kart Başlığı';
-    lblUrl.textContent = 'Tıklanma Keçidi (İstəyə bağlı)';
-    lblDesc.textContent = 'Mətn / Təsvir / Qiymət';
-    lblImage.textContent = 'Şəkil URL-i (Thumbnail və ya Afişa)';
-    fGroupDesc.style.display = 'block';
-    fGroupImage.style.display = 'block';
-    fGroupGrid.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Şəkil / Kart Başlığı';
+    if (lblUrl) lblUrl.textContent = 'Tıklanma Keçidi (İstəyə bağlı)';
+    if (lblDesc) lblDesc.textContent = 'Mətn / Təsvir / Qiymət';
+    if (lblImage) lblImage.textContent = 'Şəkil URL-i (Thumbnail və ya Afişa)';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
+    if (fGroupImage) fGroupImage.style.display = 'block';
+    if (fGroupGrid) fGroupGrid.style.display = 'block';
   } else if (type === 'audio') {
-    lblTitle.textContent = 'Audio / Mahnı Başlığı';
-    lblUrl.textContent = 'Spotify / Apple Music / Audio Linki';
-    lblDesc.textContent = 'Mahnı və ya ifaçı haqqında qeyd';
-    fGroupDesc.style.display = 'block';
-    document.getElementById('moduleUrl').required = true;
+    if (lblTitle) lblTitle.textContent = 'Audio / Mahnı Başlığı';
+    if (lblUrl) lblUrl.textContent = 'Spotify / Apple Music / Audio Linki';
+    if (lblDesc) lblDesc.textContent = 'Mahnı və ya ifaçı haqqında qeyd';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
+    if (urlInput) urlInput.required = true;
   } else if (type === 'video' || type === 'embed') {
-    lblTitle.textContent = 'Video Başlığı';
-    lblUrl.textContent = 'YouTube və ya Vimeo Linki';
-    document.getElementById('moduleUrl').required = true;
+    if (lblTitle) lblTitle.textContent = 'Video Başlığı';
+    if (lblUrl) lblUrl.textContent = 'YouTube və ya Vimeo Linki';
+    if (urlInput) urlInput.required = true;
   } else if (type === 'resume') {
-    lblTitle.textContent = 'Vəzifə (Məs: Senior UI/UX Dizayner)';
-    lblDesc.textContent = 'Təcrübə, layihələr və görülən işlər';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Vəzifə (Məs: Senior UI/UX Dizayner)';
+    if (lblDesc) lblDesc.textContent = 'Təcrübə, layihələr və görülən işlər';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
     if (fGroupExtraCompany) fGroupExtraCompany.style.display = 'block';
     if (fGroupExtraPeriod) fGroupExtraPeriod.style.display = 'block';
   } else if (type === 'instagram') {
-    lblTitle.textContent = 'Instagram İstifadəçi Adı (@ olmadan)';
-    lblUrl.textContent = 'Instagram Profil Linki';
-    lblImage.textContent = 'Nümunə Post Şəkli URL-i';
-    fGroupImage.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Instagram İstifadəçi Adı (@ olmadan)';
+    if (lblUrl) lblUrl.textContent = 'Instagram Profil Linki';
+    if (lblImage) lblImage.textContent = 'Nümunə Post Şəkli URL-i';
+    if (fGroupImage) fGroupImage.style.display = 'block';
   } else if (type === 'text') {
-    lblTitle.textContent = 'Bölmə Başlığı (İstəyə bağlı)';
-    lblDesc.textContent = 'Mətn / Hekayəniz / Paraqraf';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Bölmə Başlığı (İstəyə bağlı)';
+    if (lblDesc) lblDesc.textContent = 'Mətn / Hekayəniz / Paraqraf';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
   } else if (type === 'sticky_note') {
-    lblTitle.textContent = 'Qeyd Başlığı (Məs: Rezervasiyalar açıqdır!)';
-    lblDesc.textContent = 'Qeyd mətni və ya vacib elan';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Qeyd Başlığı (Məs: Rezervasiyalar açıqdır!)';
+    if (lblDesc) lblDesc.textContent = 'Qeyd mətni və ya vacib elan';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
     if (fGroupExtraColor) fGroupExtraColor.style.display = 'block';
   } else if (type === 'timeline') {
-    lblTitle.textContent = 'Yol Xəritəsi / Tarixçə Başlığı';
-    lblDesc.textContent = 'Mərhələlər (Hər sətrə bir addım yazın)';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Yol Xəritəsi / Tarixçə Başlığı';
+    if (lblDesc) lblDesc.textContent = 'Mərhələlər (Hər sətrə bir addım yazın)';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
   } else if (type === 'quote') {
-    lblTitle.textContent = 'Sitat Mətni';
-    fGroupUrl.style.display = 'none';
+    if (lblTitle) lblTitle.textContent = 'Sitat Mətni';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
     if (fGroupExtraAuthor) fGroupExtraAuthor.style.display = 'block';
     if (fGroupExtraRole) fGroupExtraRole.style.display = 'block';
   } else if (type === 'marquee') {
-    lblTitle.textContent = 'Canlı Hərəkət Edən Elan Mətni';
-    lblDesc.textContent = 'İkinci Elan Mətni (Alternativ)';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Canlı Hərəkət Edən Elan Mətni';
+    if (lblDesc) lblDesc.textContent = 'İkinci Elan Mətni (Alternativ)';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
   } else if (type === 'form') {
-    lblTitle.textContent = 'Form Başlığı (Məs: İş sorğusu formu)';
-    lblDesc.textContent = 'Açıqlama və ya təlimat mətni';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Form Başlığı (Məs: Əlaqə formu)';
+    if (lblDesc) lblDesc.textContent = 'Açıqlama və ya təlimat mətni';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
     if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'block';
   } else if (type === 'collect_emails') {
-    lblTitle.textContent = 'Bülleten Başlığı (Məs: Həftəlik yeniliklərə abunə ol)';
-    lblDesc.textContent = 'Açıqlama mətni';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Bülleten Başlığı (Məs: Yeniliklərə abunə ol)';
+    if (lblDesc) lblDesc.textContent = 'Açıqlama mətni';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
     if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'block';
   } else if (type === 'donate') {
-    lblTitle.textContent = 'İanə Başlığı (Məs: Yaradıcılığıma dəstək ol)';
-    lblUrl.textContent = 'Buy Me a Coffee və ya Dəstək Linki';
-    lblDesc.textContent = 'Açıqlama mətni';
-    fGroupDesc.style.display = 'block';
-    document.getElementById('moduleUrl').required = true;
+    if (lblTitle) lblTitle.textContent = 'İanə Başlığı (Məs: Yaradıcılığıma dəstək ol)';
+    if (lblUrl) lblUrl.textContent = 'Buy Me a Coffee və ya Dəstək Linki';
+    if (lblDesc) lblDesc.textContent = 'Açıqlama mətni';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
+    if (urlInput) urlInput.required = true;
   } else if (type === 'follow') {
-    lblTitle.textContent = 'Bizi İzləyin Başlığı';
-    lblUrl.textContent = 'Əsas Sosial Şəbəkə Linki';
+    if (lblTitle) lblTitle.textContent = 'Bizi İzləyin Başlığı';
+    if (lblUrl) lblUrl.textContent = 'Əsas Sosial Şəbəkə Linki';
   } else if (type === 'booking') {
-    lblTitle.textContent = 'Görüş / Rezervasiya Başlığı';
-    lblUrl.textContent = 'Calendly və ya Təqvim Keçidi (URL)';
-    lblDesc.textContent = 'Görüş müddəti və qaydaları';
-    fGroupDesc.style.display = 'block';
-    document.getElementById('moduleUrl').required = true;
+    if (lblTitle) lblTitle.textContent = 'Görüş / Rezervasiya Başlığı';
+    if (lblUrl) lblUrl.textContent = 'Calendly və ya Təqvim Keçidi (URL)';
+    if (lblDesc) lblDesc.textContent = 'Görüş müddəti və qaydaları';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
+    if (urlInput) urlInput.required = true;
   } else if (type === 'countdown') {
-    lblTitle.textContent = 'Geri Sayım Başlığı (Məs: Yeni Kursun Başlanması)';
-    lblUrl.textContent = 'Qeydiyyat / İştirak Keçidi (İstəyə bağlı)';
+    if (lblTitle) lblTitle.textContent = 'Geri Sayım Başlığı (Məs: Yeni Kursun Başlanması)';
+    if (lblUrl) lblUrl.textContent = 'Qeydiyyat / İştirak Keçidi (İstəyə bağlı)';
     if (fGroupExtraDate) fGroupExtraDate.style.display = 'block';
     if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'block';
   } else if (type === 'faq') {
-    lblTitle.textContent = 'FAQ Başlığı (Məs: Ən çox verilən suallar)';
-    lblDesc.textContent = 'Açıqlama və ya sual-cavab mətni';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'FAQ Başlığı (Məs: Tez-tez verilən suallar)';
+    if (lblDesc) lblDesc.textContent = 'Açıqlama və ya sual-cavab mətni';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
   } else if (type === 'testimonials') {
-    lblTitle.textContent = 'Müştəri Rəyi (Sitat)';
-    lblDesc.textContent = 'Əlavə təfərrüat və ya layihə haqqında';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Müştəri Rəyi (Sitat)';
+    if (lblDesc) lblDesc.textContent = 'Əlavə təfərrüat və ya layihə haqqında';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
     if (fGroupExtraAuthor) fGroupExtraAuthor.style.display = 'block';
     if (fGroupExtraRole) fGroupExtraRole.style.display = 'block';
   } else if (type === 'heading' || type === 'divider') {
-    lblTitle.textContent = 'Bölmə Başlığı (Boş saxlasanız təmiz ayırıcı xətt olar)';
-    lblDesc.textContent = 'Alt başlıq və ya izahat (İstəyə bağlı)';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Bölmə Başlığı (Boş saxlasanız ayırıcı xətt olar)';
+    if (lblDesc) lblDesc.textContent = 'Alt başlıq və ya izahat (İstəyə bağlı)';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
   } else if (type === 'folder') {
-    lblTitle.textContent = 'Qovluq Başlığı (Məs: Bütün Sosial Şəbəkələr)';
-    lblUrl.textContent = 'Əsas keçid linki (İstəyə bağlı)';
-    lblDesc.textContent = 'Qovluq daxili açıqlama və ya keçidlər';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Qovluq Başlığı (Məs: Faydalı Keçidlər)';
+    if (lblUrl) lblUrl.textContent = 'Əsas keçid linki (İstəyə bağlı)';
+    if (lblDesc) lblDesc.textContent = 'Qovluq daxili açıqlama və ya keçidlər';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
   } else if (type === 'tabs') {
-    lblTitle.textContent = 'Əsas Tab Başlığı (Məs: Məhsullar)';
-    lblDesc.textContent = 'Digər tablar (vergüllə: Kurslar, Kitablar, Blog)';
-    fGroupUrl.style.display = 'none';
-    fGroupDesc.style.display = 'block';
+    if (lblTitle) lblTitle.textContent = 'Əsas Tab Başlığı (Məs: Məhsullar)';
+    if (lblDesc) lblDesc.textContent = 'Digər tablar (vergüllə: Kurslar, Kitablar, Blog)';
+    if (fGroupUrl) fGroupUrl.style.display = 'none';
+    if (fGroupDesc) fGroupDesc.style.display = 'block';
   }
 }
 
-moduleTypeSelect.addEventListener('change', () => {
-  updateModalFieldsForType(moduleTypeSelect.value);
-});
+if (moduleTypeSelect) {
+  moduleTypeSelect.addEventListener('change', () => {
+    updateModalFieldsForType(moduleTypeSelect.value);
+  });
+}
 
 window.openCreateModal = (type = 'url', isGrid = false) => {
-  document.getElementById('modalHeading').textContent = 'Yeni Modul Əlavə Et';
-  document.getElementById('editModuleId').value = '';
-  moduleTypeSelect.value = type;
-  document.getElementById('moduleTitle').value = '';
-  document.getElementById('moduleUrl').value = '';
-  document.getElementById('moduleDesc').value = '';
-  document.getElementById('moduleImage').value = '';
-  document.getElementById('moduleIcon').value = '🔗';
-  document.getElementById('moduleGridCheck').checked = isGrid;
+  const modalHeading = document.getElementById('modalHeading');
+  if (modalHeading) modalHeading.textContent = 'Yeni Blok Əlavə Et';
+  if (document.getElementById('editModuleId')) document.getElementById('editModuleId').value = '';
+  if (moduleTypeSelect) moduleTypeSelect.value = type;
+  if (document.getElementById('moduleTitle')) document.getElementById('moduleTitle').value = '';
+  if (document.getElementById('moduleUrl')) document.getElementById('moduleUrl').value = '';
+  if (document.getElementById('moduleDesc')) document.getElementById('moduleDesc').value = '';
+  if (document.getElementById('moduleImage')) document.getElementById('moduleImage').value = '';
+  if (document.getElementById('moduleIcon')) document.getElementById('moduleIcon').value = '🔗';
+  if (document.getElementById('moduleGridCheck')) document.getElementById('moduleGridCheck').checked = isGrid;
 
   // Clear extra inputs
   if (document.getElementById('moduleExtraCode')) document.getElementById('moduleExtraCode').value = '';
@@ -1321,23 +1488,24 @@ window.openCreateModal = (type = 'url', isGrid = false) => {
   if (document.getElementById('moduleExtraColor')) document.getElementById('moduleExtraColor').value = '#fef08a';
 
   updateModalFieldsForType(type);
-  modal.style.display = 'flex';
+  if (modal) modal.style.display = 'flex';
 };
 
 window.editModule = (id) => {
   const mod = currentLinks.find(l => l.id === id);
   if (!mod) return;
-  document.getElementById('modalHeading').textContent = 'Modulu Redaktə Et';
-  document.getElementById('editModuleId').value = mod.id;
+  const modalHeading = document.getElementById('modalHeading');
+  if (modalHeading) modalHeading.textContent = 'Bloku Redaktə Et';
+  if (document.getElementById('editModuleId')) document.getElementById('editModuleId').value = mod.id;
   
   const type = mod.type || 'url';
-  moduleTypeSelect.value = type;
-  document.getElementById('moduleTitle').value = mod.title || '';
-  document.getElementById('moduleUrl').value = mod.url || '';
-  document.getElementById('moduleDesc').value = mod.description || '';
-  document.getElementById('moduleImage').value = mod.image_url || mod.thumbnail || '';
-  document.getElementById('moduleIcon').value = mod.icon || '🔗';
-  document.getElementById('moduleGridCheck').checked = (mod.grid_size === 2 || mod.layout === 'THUMBNAIL_GRID_2');
+  if (moduleTypeSelect) moduleTypeSelect.value = type;
+  if (document.getElementById('moduleTitle')) document.getElementById('moduleTitle').value = mod.title || '';
+  if (document.getElementById('moduleUrl')) document.getElementById('moduleUrl').value = mod.url || '';
+  if (document.getElementById('moduleDesc')) document.getElementById('moduleDesc').value = mod.description || '';
+  if (document.getElementById('moduleImage')) document.getElementById('moduleImage').value = mod.image_url || mod.thumbnail || '';
+  if (document.getElementById('moduleIcon')) document.getElementById('moduleIcon').value = mod.icon || '🔗';
+  if (document.getElementById('moduleGridCheck')) document.getElementById('moduleGridCheck').checked = (mod.grid_size === 2 || mod.layout === 'THUMBNAIL_GRID_2');
 
   // Populate extra inputs
   let extra = {};
@@ -1356,73 +1524,80 @@ window.editModule = (id) => {
   if (document.getElementById('moduleExtraColor')) document.getElementById('moduleExtraColor').value = extra.bg_color || '#fef08a';
 
   updateModalFieldsForType(type);
-  modal.style.display = 'flex';
+  if (modal) modal.style.display = 'flex';
 };
 
-const closeModal = () => { modal.style.display = 'none'; };
-document.getElementById('closeModalBtn').onclick = closeModal;
-document.getElementById('cancelModalBtn').onclick = closeModal;
-modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+const closeModal = () => { if (modal) modal.style.display = 'none'; };
+const closeModalBtn = document.getElementById('closeModalBtn');
+if (closeModalBtn) closeModalBtn.onclick = closeModal;
+
+const cancelModalBtn = document.getElementById('cancelModalBtn');
+if (cancelModalBtn) cancelModalBtn.onclick = closeModal;
+
+if (modal) {
+  modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+}
 
 // Save Module (Create or Update)
-moduleForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const id = document.getElementById('editModuleId').value;
-  const type = moduleTypeSelect.value;
-  const isGrid = document.getElementById('moduleGridCheck').checked;
+if (moduleForm) {
+  moduleForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('editModuleId')?.value;
+    const type = moduleTypeSelect ? moduleTypeSelect.value : 'url';
+    const isGrid = document.getElementById('moduleGridCheck')?.checked || false;
 
-  const extraData = {
-    code: document.getElementById('moduleExtraCode') ? document.getElementById('moduleExtraCode').value.trim() : '',
-    target_date: document.getElementById('moduleExtraDate') ? document.getElementById('moduleExtraDate').value.trim() : '',
-    company: document.getElementById('moduleExtraCompany') ? document.getElementById('moduleExtraCompany').value.trim() : '',
-    period: document.getElementById('moduleExtraPeriod') ? document.getElementById('moduleExtraPeriod').value.trim() : '',
-    author: document.getElementById('moduleExtraAuthor') ? document.getElementById('moduleExtraAuthor').value.trim() : '',
-    role: document.getElementById('moduleExtraRole') ? document.getElementById('moduleExtraRole').value.trim() : '',
-    btn_text: document.getElementById('moduleExtraBtnText') ? document.getElementById('moduleExtraBtnText').value.trim() : '',
-    bg_color: document.getElementById('moduleExtraColor') ? document.getElementById('moduleExtraColor').value.trim() : '#fef08a'
-  };
+    const extraData = {
+      code: document.getElementById('moduleExtraCode')?.value.trim() || '',
+      target_date: document.getElementById('moduleExtraDate')?.value.trim() || '',
+      company: document.getElementById('moduleExtraCompany')?.value.trim() || '',
+      period: document.getElementById('moduleExtraPeriod')?.value.trim() || '',
+      author: document.getElementById('moduleExtraAuthor')?.value.trim() || '',
+      role: document.getElementById('moduleExtraRole')?.value.trim() || '',
+      btn_text: document.getElementById('moduleExtraBtnText')?.value.trim() || '',
+      bg_color: document.getElementById('moduleExtraColor')?.value.trim() || '#fef08a'
+    };
 
-  const payload = {
-    type,
-    title: document.getElementById('moduleTitle').value.trim(),
-    url: document.getElementById('moduleUrl').value.trim(),
-    description: document.getElementById('moduleDesc').value.trim(),
-    image_url: document.getElementById('moduleImage').value.trim(),
-    thumbnail: document.getElementById('moduleImage').value.trim(),
-    icon: document.getElementById('moduleIcon').value.trim() || '🔗',
-    layout: isGrid ? 'THUMBNAIL_GRID_2' : 'BUTTON',
-    grid_size: isGrid ? 2 : 1,
-    extra_data: JSON.stringify(extraData)
-  };
+    const payload = {
+      type,
+      title: document.getElementById('moduleTitle')?.value.trim() || '',
+      url: document.getElementById('moduleUrl')?.value.trim() || '',
+      description: document.getElementById('moduleDesc')?.value.trim() || '',
+      image_url: document.getElementById('moduleImage')?.value.trim() || '',
+      thumbnail: document.getElementById('moduleImage')?.value.trim() || '',
+      icon: document.getElementById('moduleIcon')?.value.trim() || '🔗',
+      layout: isGrid ? 'THUMBNAIL_GRID_2' : 'BUTTON',
+      grid_size: isGrid ? 2 : 1,
+      extra_data: JSON.stringify(extraData)
+    };
 
-  const isEdit = Boolean(id);
-  const endpoint = isEdit ? `/api/user/links/${id}` : '/api/user/links';
-  const method = isEdit ? 'PUT' : 'POST';
+    const isEdit = Boolean(id);
+    const endpoint = isEdit ? `/api/user/links/${id}` : '/api/user/links';
+    const method = isEdit ? 'PUT' : 'POST';
 
-  try {
-    const res = await fetch(endpoint, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || 'Modul saxlanılmadı.');
+    try {
+      const res = await fetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Blok saxlanılmadı.');
+      }
+
+      closeModal();
+      showToast(isEdit ? 'Blok yeniləndi!' : 'Yeni blok əlavə edildi!');
+      await reloadLinks();
+      updateLivePreview();
+    } catch (err) {
+      alert(err.message);
     }
-
-    closeModal();
-    showToast(isEdit ? 'Modul yeniləndi!' : 'Yeni modul əlavə edildi!');
-    await reloadLinks();
-    updateLivePreview();
-  } catch (err) {
-    alert(err.message);
-  }
-});
+  });
+}
 
 // Toggle Active
 window.toggleLinkActive = async (id, nextState) => {
   try {
-    // Instant local update
     const targetLink = currentLinks.find(l => l.id === id);
     if (targetLink) targetLink.active = nextState;
     renderLinks();
@@ -1440,14 +1615,14 @@ window.toggleLinkActive = async (id, nextState) => {
 
 // Delete Module
 window.deleteLink = async (id) => {
-  if (!confirm('Bu modulu silmək istədiyinizə əminsiniz?')) return;
+  if (!confirm('Bu bloku silmək istədiyinizə əminsiniz?')) return;
   try {
     currentLinks = currentLinks.filter(l => l.id !== id);
     renderLinks();
     updateLivePreview();
 
     await fetch(`/api/user/links/${id}`, { method: 'DELETE' });
-    showToast('Modul silindi.');
+    showToast('Blok silindi.');
   } catch (err) {
     alert(err.message);
   }
@@ -1460,13 +1635,7 @@ async function reloadLinks() {
   renderLinks();
 }
 
-// Refresh Preview Button
-document.getElementById('refreshPreviewBtn').onclick = () => {
-  updateLivePreview();
-  showToast('Önizləmə yeniləndi!');
-};
-
-// Copy URL Button & Live Pill Click
+// Copy URL Button
 function copyHandleLink() {
   if (!currentUser) return;
   const fullUrl = `${window.location.origin}/${currentUser.handle}`;
@@ -1474,14 +1643,17 @@ function copyHandleLink() {
     showToast('Canlı link kopyalandı!');
   });
 }
-document.getElementById('copyUrlBtn').onclick = copyHandleLink;
-document.getElementById('liveLinkPill').onclick = copyHandleLink;
+const copyUrlBtn = document.getElementById('copyUrlBtn');
+if (copyUrlBtn) copyUrlBtn.onclick = copyHandleLink;
 
 // Logout Button
-document.getElementById('logoutBtn').onclick = async () => {
-  await fetch('/api/auth/logout', { method: 'POST' });
-  window.location.href = '/';
-};
+const logoutBtn = document.getElementById('logoutBtn');
+if (logoutBtn) {
+  logoutBtn.onclick = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.href = '/';
+  };
+}
 
 // Initial load
 loadData();
