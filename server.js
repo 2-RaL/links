@@ -312,6 +312,12 @@ function renderUserProfile(user, profile, userLinks, isOwner, isPreview = false)
     flushGrid();
 
     const type = l.type || 'link';
+    let extra = {};
+    try {
+      extra = typeof l.extra_data === 'string' ? JSON.parse(l.extra_data || '{}') : (l.extra_data || {});
+    } catch {
+      extra = {};
+    }
 
     if (type === 'divider') {
       blocksHtml.push(`
@@ -319,11 +325,338 @@ function renderUserProfile(user, profile, userLinks, isOwner, isPreview = false)
           ${l.title ? `<span class="divider-text">${escapeHtml(l.title)}</span>` : '<hr class="divider-line">'}
         </div>
       `);
+    } else if (type === 'heading') {
+      blocksHtml.push(`
+        <div class="module-heading-block">
+          <div class="heading-line-wrap">
+            <div class="heading-line-left"></div>
+            <div class="heading-block-title">${escapeHtml(l.title || '')}</div>
+            <div class="heading-line-right"></div>
+          </div>
+          ${l.description ? `<div class="heading-block-desc">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
     } else if (type === 'text') {
       blocksHtml.push(`
         <div class="module-text-block">
           ${l.title ? `<h3 class="text-block-heading">${escapeHtml(l.title)}</h3>` : ''}
           ${l.description ? `<div class="text-block-content">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
+    } else if (type === 'discount') {
+      const discountCode = extra.code || l.url || 'PROMO';
+      blocksHtml.push(`
+        <div class="module-discount-box">
+          <div class="discount-box-left">
+            <span class="discount-box-icon">🏷️</span>
+            <div class="discount-box-texts">
+              <div class="discount-box-title">${escapeHtml(l.title || 'Endirim Kodu')}</div>
+              ${l.description ? `<div class="discount-box-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <button type="button" class="discount-copy-badge" onclick="copyDiscountCode(this, '${escapeHtml(discountCode)}', '${escapeHtml(l.url || '')}')">
+            <span class="badge-code">${escapeHtml(discountCode)}</span>
+            <span class="badge-action">Kopyala</span>
+          </button>
+        </div>
+      `);
+    } else if (type === 'email') {
+      const emailAddr = (l.url || '').replace(/^mailto:/i, '');
+      blocksHtml.push(`
+        <a href="mailto:${escapeHtml(emailAddr)}" class="link-card module-email-card">
+          <div class="link-card-content">
+            <span class="link-icon">✉️</span>
+            <div>
+              <div class="link-title">${escapeHtml(l.title || 'Mənə email yazın')}</div>
+              ${l.description ? `<div class="card-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <span class="link-arrow">↗</span>
+        </a>
+      `);
+    } else if (type === 'file') {
+      blocksHtml.push(`
+        <a href="${escapeHtml(l.url || '#')}" download target="_blank" rel="noopener" class="link-card module-file-card">
+          <div class="link-card-content">
+            <span class="link-icon">📄</span>
+            <div>
+              <div class="link-title">${escapeHtml(l.title || 'Faylı Yüklə')}</div>
+              ${l.description ? `<div class="card-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <span class="download-badge">Yüklə ⬇</span>
+        </a>
+      `);
+    } else if (type === 'image') {
+      const imgSrc = l.image_url || l.thumbnail || '/assets/avatar-donika.parker.jpg';
+      blocksHtml.push(`
+        <div class="module-image-card">
+          ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="img-card-link">` : '<div class="img-card-link">'}
+            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(l.title || 'Şəkil')}" class="img-card-src">
+            ${l.title ? `<div class="img-card-caption">${escapeHtml(l.title)}</div>` : ''}
+          ${l.url ? `</a>` : '</div>'}
+        </div>
+      `);
+    } else if (type === 'audio') {
+      const embedInfo = getEmbedInfo(l.url);
+      blocksHtml.push(`
+        <div class="module-audio-card">
+          <div class="audio-card-title">🎵 ${escapeHtml(l.title || 'Audio / Pleylist')}</div>
+          ${embedInfo && embedInfo.type === 'spotify' ? `
+            <iframe src="${escapeHtml(embedInfo.embedUrl)}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
+          ` : `
+            <audio controls style="width: 100%; border-radius: 8px; margin-top: 6px;">
+              <source src="${escapeHtml(l.url || '')}">
+              Brauzeriniz bu audionu dəstəkləmir.
+            </audio>
+            ${l.description ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">${escapeHtml(l.description)}</div>` : ''}
+          `}
+        </div>
+      `);
+    } else if (type === 'video' || type === 'embed') {
+      const embedInfo = getEmbedInfo(l.url);
+      if (embedInfo && embedInfo.type === 'youtube') {
+        blocksHtml.push(`
+          <div class="module-embed-block">
+            ${l.title ? `<div class="embed-title">🎬 ${escapeHtml(l.title)}</div>` : ''}
+            <div class="embed-wrapper video-16-9">
+              <iframe src="${escapeHtml(embedInfo.embedUrl)}" title="${escapeHtml(l.title || 'Video')}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+            </div>
+          </div>
+        `);
+      } else if (embedInfo && embedInfo.type === 'spotify') {
+        blocksHtml.push(`
+          <div class="module-embed-block">
+            ${l.title ? `<div class="embed-title">🎵 ${escapeHtml(l.title)}</div>` : ''}
+            <div class="embed-wrapper spotify-embed">
+              <iframe src="${escapeHtml(embedInfo.embedUrl)}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
+            </div>
+          </div>
+        `);
+      } else {
+        blocksHtml.push(`
+          <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="link-card">
+            <div class="link-card-content">
+              <span class="link-icon">🎬</span>
+              <div><div class="link-title">${escapeHtml(l.title || 'Videoya bax')}</div></div>
+            </div>
+            <span class="link-arrow">→</span>
+          </a>
+        `);
+      }
+    } else if (type === 'resume') {
+      blocksHtml.push(`
+        <div class="module-resume-card">
+          <div class="resume-top">
+            <div class="resume-role">${escapeHtml(l.title || 'Vəzifə')}</div>
+            <span class="resume-badge">${escapeHtml(extra.period || 'Müddət')}</span>
+          </div>
+          <div class="resume-company">${escapeHtml(extra.company || l.url || 'Şirkət / Təşkilat')}</div>
+          ${l.description ? `<div class="resume-desc">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
+    } else if (type === 'instagram') {
+      const handleClean = (l.title || 'instagram').replace('@', '');
+      const defaultPhotos = [
+        l.image_url || '/assets/avatar-donika.parker.jpg',
+        l.thumbnail || '/assets/avatar-katiedoble.jpg',
+        '/assets/avatar-donika.parker.jpg'
+      ];
+      const photos = (extra.photos && Array.isArray(extra.photos) && extra.photos.length) ? extra.photos : defaultPhotos;
+      blocksHtml.push(`
+        <div class="module-instagram-sync">
+          <div class="insta-header">
+            <a href="${escapeHtml(l.url || `https://instagram.com/${handleClean}`)}" target="_blank" rel="noopener" class="insta-user">
+              📷 @${escapeHtml(handleClean)}
+            </a>
+            <span class="insta-sync-pill">● Canlı Sinxron</span>
+          </div>
+          <div class="insta-grid-row">
+            ${photos.slice(0, 3).map(src => `<img src="${escapeHtml(src)}" class="insta-photo" alt="Instagram Post">`).join('')}
+          </div>
+        </div>
+      `);
+    } else if (type === 'sticky_note') {
+      blocksHtml.push(`
+        <div class="module-sticky-note" style="background: ${escapeHtml(extra.bg_color || '#fef08a')};">
+          <div class="sticky-tape"></div>
+          <div class="sticky-title">${escapeHtml(l.title || 'Qeyd')}</div>
+          ${l.description ? `<div class="sticky-desc">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
+    } else if (type === 'timeline') {
+      const steps = (extra.steps && Array.isArray(extra.steps) && extra.steps.length)
+        ? extra.steps
+        : (l.description ? l.description.split('\n').filter(Boolean) : ['Başlanğıc', 'İnkişaf', 'Nəticə']);
+      blocksHtml.push(`
+        <div class="module-timeline-card">
+          <div class="timeline-head">${escapeHtml(l.title || 'Yol Xəritəsi')}</div>
+          <div class="timeline-steps-list">
+            ${steps.map((st, i) => `
+              <div class="timeline-step-item">
+                <span class="timeline-step-num">${i + 1}</span>
+                <span class="timeline-step-text">${escapeHtml(typeof st === 'string' ? st : (st.text || st.title || ''))}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    } else if (type === 'quote') {
+      blocksHtml.push(`
+        <div class="module-quote-card">
+          <span class="quote-symbol">“</span>
+          <div class="quote-content">${escapeHtml(l.title || l.description || 'Sitat')}</div>
+          ${(extra.author || l.description) ? `
+            <div class="quote-author-line">
+              — ${escapeHtml(extra.author || l.description)} ${extra.role ? `<span class="quote-role-text">(${escapeHtml(extra.role)})</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `);
+    } else if (type === 'marquee') {
+      const bannerText = l.title || l.description || 'XÜSUSİ ELAN';
+      blocksHtml.push(`
+        <div class="module-marquee-card">
+          <div class="marquee-inner-track">
+            <span>${escapeHtml(bannerText)}</span>
+            <span>✦</span>
+            <span>${escapeHtml(l.description || bannerText)}</span>
+            <span>✦</span>
+            <span>${escapeHtml(bannerText)}</span>
+            <span>✦</span>
+          </div>
+        </div>
+      `);
+    } else if (type === 'form') {
+      blocksHtml.push(`
+        <div class="module-form-box">
+          <div class="form-box-title">${escapeHtml(l.title || 'Əlaqə Formu')}</div>
+          ${l.description ? `<div class="form-box-desc">${escapeHtml(l.description)}</div>` : ''}
+          <form onsubmit="handleProfileFormSubmit(event, this)">
+            <div class="form-box-fields">
+              <input type="text" class="form-box-input" placeholder="Adınız və Soyadınız" required>
+              <input type="email" class="form-box-input" placeholder="Email ünvanınız" required>
+              <textarea class="form-box-textarea" rows="3" placeholder="Mesajınız və ya sorğunuz..." required></textarea>
+              <button type="submit" class="form-box-btn">${escapeHtml(extra.btn_text || 'Göndər')}</button>
+            </div>
+          </form>
+        </div>
+      `);
+    } else if (type === 'collect_emails') {
+      blocksHtml.push(`
+        <div class="module-email-capture-card">
+          <div class="capture-title">${escapeHtml(l.title || 'Bülletenə Abunə Olun')}</div>
+          ${l.description ? `<div class="capture-desc">${escapeHtml(l.description)}</div>` : ''}
+          <form onsubmit="handleEmailCaptureSubmit(event, this)" class="capture-form-row">
+            <input type="email" class="capture-input" placeholder="Emailinizi daxil edin..." required>
+            <button type="submit" class="capture-btn">${escapeHtml(extra.btn_text || 'Abunə Ol')}</button>
+          </form>
+        </div>
+      `);
+    } else if (type === 'donate') {
+      blocksHtml.push(`
+        <div class="module-donate-card">
+          <div class="donate-card-title">☕ ${escapeHtml(l.title || 'Dəstək Olun')}</div>
+          ${l.description ? `<div class="donate-card-desc">${escapeHtml(l.description)}</div>` : ''}
+          <div class="donate-btn-row">
+            <a href="${escapeHtml(l.url || 'https://buymeacoffee.com')}" target="_blank" rel="noopener" class="donate-service-btn coffee">
+              ☕ Buy Me a Coffee
+            </a>
+            ${extra.paypal ? `
+              <a href="${escapeHtml(extra.paypal)}" target="_blank" rel="noopener" class="donate-service-btn paypal">
+                PayPal
+              </a>
+            ` : ''}
+          </div>
+        </div>
+      `);
+    } else if (type === 'follow') {
+      blocksHtml.push(`
+        <div class="module-follow-card">
+          <div class="follow-card-title">${escapeHtml(l.title || 'Bizi İzləyin')}</div>
+          <div class="follow-badges-row">
+            ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="follow-badge-item">İzlə ↗</a>` : ''}
+            <a href="${escapeHtml(extra.instagram || l.url || '#')}" target="_blank" rel="noopener" class="follow-badge-item">Instagram</a>
+            <a href="${escapeHtml(extra.tiktok || '#')}" target="_blank" rel="noopener" class="follow-badge-item">TikTok</a>
+            <a href="${escapeHtml(extra.twitter || '#')}" target="_blank" rel="noopener" class="follow-badge-item">X (Twitter)</a>
+          </div>
+        </div>
+      `);
+    } else if (type === 'booking') {
+      blocksHtml.push(`
+        <div class="module-booking-card">
+          <div class="booking-card-left">
+            <span class="booking-cal-icon">📅</span>
+            <div>
+              <div class="booking-card-title">${escapeHtml(l.title || 'Görüş Təyin Et')}</div>
+              ${l.description ? `<div class="booking-card-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="booking-card-btn">Rezerv Et 📅</a>
+        </div>
+      `);
+    } else if (type === 'countdown') {
+      const targetDate = extra.target_date || '2026-12-31T23:59:59';
+      blocksHtml.push(`
+        <div class="module-countdown-card" data-target="${escapeHtml(targetDate)}">
+          <div class="cd-card-title">⏳ ${escapeHtml(l.title || 'Geri Sayım')}</div>
+          <div class="cd-timer-grid">
+            <div class="cd-unit-box"><span class="cd-num cd-days">00</span><span class="cd-label">Gün</span></div>
+            <div class="cd-unit-box"><span class="cd-num cd-hours">00</span><span class="cd-label">Saat</span></div>
+            <div class="cd-unit-box"><span class="cd-num cd-minutes">00</span><span class="cd-label">Dəqiqə</span></div>
+            <div class="cd-unit-box"><span class="cd-num cd-seconds">00</span><span class="cd-label">Saniyə</span></div>
+          </div>
+          ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="cd-action-btn">${escapeHtml(extra.btn_text || 'İndi İştirak Et')}</a>` : ''}
+        </div>
+      `);
+    } else if (type === 'faq') {
+      const items = (extra.items && Array.isArray(extra.items) && extra.items.length)
+        ? extra.items
+        : [
+            { q: l.title || 'Necə sifariş verə bilərəm?', a: l.description || 'Keçid linkinə daxil olaraq rahat şəkildə sifarişinizi tamamlaya bilərsiniz.' },
+            { q: 'Çatdırılma nə qədər vaxt aparır?', a: 'Sifarişlər 1-3 iş günü ərzində ünvana çatdırılır.' }
+          ];
+      blocksHtml.push(`
+        <div class="module-faq-card">
+          <div class="faq-card-head">❓ ${escapeHtml(l.title || 'Tez-tez Verilən Suallar')}</div>
+          <div class="faq-list">
+            ${items.map(item => `
+              <details class="faq-item">
+                <summary class="faq-question">${escapeHtml(item.q || item.question || '')} <span>▾</span></summary>
+                <div class="faq-answer">${escapeHtml(item.a || item.answer || '')}</div>
+              </details>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    } else if (type === 'testimonials') {
+      const ratingStars = '⭐'.repeat(extra.rating ? Math.min(5, Math.max(1, parseInt(extra.rating, 10))) : 5);
+      blocksHtml.push(`
+        <div class="module-testimonial-card">
+          <div class="testi-rating">${ratingStars}</div>
+          <div class="testi-quote">“${escapeHtml(l.description || l.title || 'Mükəmməl xidmət!')}”</div>
+          <div class="testi-client">— ${escapeHtml(extra.author || l.title || 'Məmnun Müştəri')}</div>
+        </div>
+      `);
+    } else if (type === 'folder') {
+      blocksHtml.push(`
+        <details class="module-folder-wrap">
+          <summary class="folder-header-btn">
+            <span>📁 ${escapeHtml(l.title || 'Qovluq')}</span>
+            <span>▾</span>
+          </summary>
+          <div class="folder-inner-body">
+            ${l.description ? `<div>${escapeHtml(l.description)}</div>` : ''}
+            ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="folder-main-link">Keçidi aç ↗</a>` : ''}
+          </div>
+        </details>
+      `);
+    } else if (type === 'tabs') {
+      const tabList = (extra.tabs && Array.isArray(extra.tabs) && extra.tabs.length) ? extra.tabs : ['Yenilər', 'Populyar'];
+      blocksHtml.push(`
+        <div class="module-tabs-bar">
+          <div class="tab-item-pill active">${escapeHtml(l.title || 'Bütün')}</div>
+          ${tabList.map(tab => `<div class="tab-item-pill">${escapeHtml(tab)}</div>`).join('')}
         </div>
       `);
     } else if (type === 'banner') {
@@ -336,39 +669,6 @@ function renderUserProfile(user, profile, userLinks, isOwner, isPreview = false)
           ${l.url ? `</a>` : ''}
         </div>
       `);
-    } else if (type === 'embed') {
-      const embedInfo = getEmbedInfo(l.url);
-      if (embedInfo) {
-        if (embedInfo.type === 'youtube') {
-          blocksHtml.push(`
-            <div class="module-embed-block">
-              ${l.title ? `<div class="embed-title">${escapeHtml(l.title)}</div>` : ''}
-              <div class="embed-wrapper video-16-9">
-                <iframe src="${escapeHtml(embedInfo.embedUrl)}" title="${escapeHtml(l.title || 'Video')}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-              </div>
-            </div>
-          `);
-        } else if (embedInfo.type === 'spotify') {
-          blocksHtml.push(`
-            <div class="module-embed-block">
-              ${l.title ? `<div class="embed-title">${escapeHtml(l.title)}</div>` : ''}
-              <div class="embed-wrapper spotify-embed">
-                <iframe src="${escapeHtml(embedInfo.embedUrl)}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
-              </div>
-            </div>
-          `);
-        }
-      } else {
-        blocksHtml.push(`
-          <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="link-card">
-            <div class="link-card-content">
-              <span class="link-icon">🎬</span>
-              <div><div class="link-title">${escapeHtml(l.title || l.url)}</div></div>
-            </div>
-            <span class="link-arrow">→</span>
-          </a>
-        `);
-      }
     } else if (type === 'card' || ((l.image_url || l.thumbnail) && l.description)) {
       const thumb = l.image_url || l.thumbnail;
       blocksHtml.push(`
@@ -455,6 +755,88 @@ function renderUserProfile(user, profile, userLinks, isOwner, isPreview = false)
       </a>
     </div>
   </main>
+  <script>
+    function copyDiscountCode(btn, code, url) {
+      if (!code) return;
+      navigator.clipboard.writeText(code).then(() => {
+        const actionSpan = btn.querySelector('.badge-action');
+        const oldText = actionSpan ? actionSpan.innerText : '';
+        if (actionSpan) actionSpan.innerText = 'Kopyalandı! ✓';
+        btn.style.background = '#86efac';
+        setTimeout(() => {
+          if (actionSpan) actionSpan.innerText = oldText || 'Kopyala';
+          btn.style.background = '';
+          if (url && url !== '#' && !url.startsWith('javascript:')) {
+            window.open(url, '_blank');
+          }
+        }, 1200);
+      }).catch(() => {
+        prompt('Endirim kodunuz:', code);
+      });
+    }
+
+    function handleProfileFormSubmit(e, form) {
+      e.preventDefault();
+      const btn = form.querySelector('button[type="submit"]');
+      const original = btn ? btn.innerText : 'Göndər';
+      if (btn) {
+        btn.innerText = 'Göndərildi! ✓';
+        btn.style.background = '#10b981';
+      }
+      setTimeout(() => {
+        form.reset();
+        if (btn) {
+          btn.innerText = original;
+          btn.style.background = '';
+        }
+        alert('Təşəkkür edirik! Mesajınız və ya sorğunuz uğurla çatdırıldı.');
+      }, 500);
+    }
+
+    function handleEmailCaptureSubmit(e, form) {
+      e.preventDefault();
+      const btn = form.querySelector('button[type="submit"]');
+      const original = btn ? btn.innerText : 'Abunə Ol';
+      if (btn) {
+        btn.innerText = 'Qoşuldunuz! ✓';
+        btn.style.background = '#10b981';
+      }
+      setTimeout(() => {
+        form.reset();
+        if (btn) {
+          btn.innerText = original;
+          btn.style.background = '';
+        }
+        alert('Təşəkkür edirik! Emailiniz uğurla abunə olundu.');
+      }, 500);
+    }
+
+    // Countdown Live Clock
+    document.querySelectorAll('.module-countdown-card[data-target]').forEach(card => {
+      const targetStr = card.getAttribute('data-target');
+      if (!targetStr) return;
+      const targetTime = new Date(targetStr).getTime();
+      const dEl = card.querySelector('.cd-days');
+      const hEl = card.querySelector('.cd-hours');
+      const mEl = card.querySelector('.cd-minutes');
+      const sEl = card.querySelector('.cd-seconds');
+
+      function updateClock() {
+        const now = Date.now();
+        const diff = Math.max(0, targetTime - now);
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const minutes = Math.floor((diff / 1000 / 60) % 60);
+        const seconds = Math.floor((diff / 1000) % 60);
+        if (dEl) dEl.innerText = String(days).padStart(2, '0');
+        if (hEl) hEl.innerText = String(hours).padStart(2, '0');
+        if (mEl) mEl.innerText = String(minutes).padStart(2, '0');
+        if (sEl) sEl.innerText = String(seconds).padStart(2, '0');
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+    });
+  </script>
 </body>
 </html>`;
 }

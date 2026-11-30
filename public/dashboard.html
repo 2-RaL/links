@@ -70,55 +70,242 @@
             </div>
           </div>
 
-          <!-- Quick Module Adder Grid -->
-          <div class="module-quick-adder">
-            <button type="button" class="quick-mod-card" onclick="openCreateModal('link')">
+          <!-- Quick Module Adder Grid (All 25 Modules) -->
+          <div style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div style="font-size: 13px; font-weight: 700; color: #475569;">➕ Əlavə etmək üçün modul seçin:</div>
+            <div class="module-filter-bar" style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-filter-mod active" data-modcat="all" onclick="filterModQuickAdder('all')">Hamısı (25)</button>
+              <button type="button" class="btn-filter-mod" data-modcat="action" onclick="filterModQuickAdder('action')">Keçidlər & Əlaqə</button>
+              <button type="button" class="btn-filter-mod" data-modcat="media" onclick="filterModQuickAdder('media')">Məzmun & Media</button>
+              <button type="button" class="btn-filter-mod" data-modcat="engage" onclick="filterModQuickAdder('engage')">Marketinq & Cəlb Etmə</button>
+              <button type="button" class="btn-filter-mod" data-modcat="trust" onclick="filterModQuickAdder('trust')">Haqqında & Etibar</button>
+              <button type="button" class="btn-filter-mod" data-modcat="structure" onclick="filterModQuickAdder('structure')">Struktur</button>
+            </div>
+          </div>
+
+          <div class="module-quick-adder" id="quickModGrid">
+            <!-- 1. URL button -->
+            <button type="button" class="quick-mod-card" data-cat="action" onclick="openCreateModal('url')">
               <div class="q-icon-wrap icon-blue">🔗</div>
               <div class="q-content">
-                <span class="q-title">+ Keçid (Link)</span>
-                <span class="q-desc">Klassik düymə</span>
+                <span class="q-title">URL button</span>
+                <span class="q-desc">Vebsayt & mağaza</span>
               </div>
             </button>
-            <button type="button" class="quick-mod-card" onclick="openCreateModal('card')">
+
+            <!-- 2. Discount code -->
+            <button type="button" class="quick-mod-card" data-cat="action" onclick="openCreateModal('discount')">
+              <div class="q-icon-wrap icon-amber">🏷️</div>
+              <div class="q-content">
+                <span class="q-title">Discount code</span>
+                <span class="q-desc">Kupon & bir toxunuşla kopyala</span>
+              </div>
+            </button>
+
+            <!-- 3. Email button -->
+            <button type="button" class="quick-mod-card" data-cat="action" onclick="openCreateModal('email')">
+              <div class="q-icon-wrap icon-blue">✉️</div>
+              <div class="q-content">
+                <span class="q-title">Email button</span>
+                <span class="q-desc">Email tətbiqi açılsın</span>
+              </div>
+            </button>
+
+            <!-- 4. File button -->
+            <button type="button" class="quick-mod-card" data-cat="action" onclick="openCreateModal('file')">
+              <div class="q-icon-wrap icon-emerald">📄</div>
+              <div class="q-content">
+                <span class="q-title">File button</span>
+                <span class="q-desc">PDF, CV, fayl yüklə</span>
+              </div>
+            </button>
+
+            <!-- 5. Image button -->
+            <button type="button" class="quick-mod-card" data-cat="media" onclick="openCreateModal('image')">
               <div class="q-icon-wrap icon-amber">🖼️</div>
               <div class="q-content">
-                <span class="q-title">+ Şəkilli Kart</span>
-                <span class="q-desc">Şəkil, başlıq & mətn</span>
+                <span class="q-title">Image button</span>
+                <span class="q-desc">Geniş şəkil & poster</span>
               </div>
             </button>
-            <button type="button" class="quick-mod-card" onclick="openCreateModal('card', true)">
-              <div class="q-icon-wrap icon-indigo">🔲</div>
+
+            <!-- 6. Audio -->
+            <button type="button" class="quick-mod-card" data-cat="media" onclick="openCreateModal('audio')">
+              <div class="q-icon-wrap icon-purple">🎵</div>
               <div class="q-content">
-                <span class="q-title">+ 2x Qrid Kartı</span>
-                <span class="q-desc">Yan-yana kvadrat</span>
+                <span class="q-title">Audio</span>
+                <span class="q-desc">Spotify & pleylist</span>
               </div>
             </button>
-            <button type="button" class="quick-mod-card" onclick="openCreateModal('text')">
-              <div class="q-icon-wrap icon-purple">✍️</div>
-              <div class="q-content">
-                <span class="q-title">+ Mətn / Başlıq</span>
-                <span class="q-desc">Bölmə mətni</span>
-              </div>
-            </button>
-            <button type="button" class="quick-mod-card" onclick="openCreateModal('banner')">
-              <div class="q-icon-wrap icon-emerald">📸</div>
-              <div class="q-content">
-                <span class="q-title">+ Şəkil / Banner</span>
-                <span class="q-desc">Geniş afişa</span>
-              </div>
-            </button>
-            <button type="button" class="quick-mod-card" onclick="openCreateModal('embed')">
+
+            <!-- 7. Video -->
+            <button type="button" class="quick-mod-card" data-cat="media" onclick="openCreateModal('video')">
               <div class="q-icon-wrap icon-red">🎬</div>
               <div class="q-content">
-                <span class="q-title">+ Video & Musiqi</span>
-                <span class="q-desc">YouTube / Spotify</span>
+                <span class="q-title">Video</span>
+                <span class="q-desc">YouTube / Vimeo / TikTok</span>
               </div>
             </button>
-            <button type="button" class="quick-mod-card" onclick="openCreateModal('divider')">
-              <div class="q-icon-wrap icon-slate">➖</div>
+
+            <!-- 8. Resume -->
+            <button type="button" class="quick-mod-card" data-cat="trust" onclick="openCreateModal('resume')">
+              <div class="q-icon-wrap icon-indigo">💼</div>
               <div class="q-content">
-                <span class="q-title">+ Ayırıcı Xətt</span>
-                <span class="q-desc">Bölmə ayırıcı</span>
+                <span class="q-title">Resume</span>
+                <span class="q-desc">Vəzifə, şirkət & karyera</span>
+              </div>
+            </button>
+
+            <!-- 9. Instagram Sync -->
+            <button type="button" class="quick-mod-card" data-cat="media" onclick="openCreateModal('instagram')">
+              <div class="q-icon-wrap icon-red">📷</div>
+              <div class="q-content">
+                <span class="q-title">Instagram Sync</span>
+                <span class="q-desc">Son paylaşımların qridi</span>
+              </div>
+            </button>
+
+            <!-- 10. Text -->
+            <button type="button" class="quick-mod-card" data-cat="media" onclick="openCreateModal('text')">
+              <div class="q-icon-wrap icon-purple">✍️</div>
+              <div class="q-content">
+                <span class="q-title">Text</span>
+                <span class="q-desc">Başlıq & hekayəniz</span>
+              </div>
+            </button>
+
+            <!-- 11. Sticky note -->
+            <button type="button" class="quick-mod-card" data-cat="engage" onclick="openCreateModal('sticky_note')">
+              <div class="q-icon-wrap icon-amber">📌</div>
+              <div class="q-content">
+                <span class="q-title">Sticky note</span>
+                <span class="q-desc">Lentli sarı qeyd kağızı</span>
+              </div>
+            </button>
+
+            <!-- 12. Timeline -->
+            <button type="button" class="quick-mod-card" data-cat="trust" onclick="openCreateModal('timeline')">
+              <div class="q-icon-wrap icon-indigo">🗺️</div>
+              <div class="q-content">
+                <span class="q-title">Timeline</span>
+                <span class="q-desc">Mərhələlər & addımlar</span>
+              </div>
+            </button>
+
+            <!-- 13. Quote -->
+            <button type="button" class="quick-mod-card" data-cat="trust" onclick="openCreateModal('quote')">
+              <div class="q-icon-wrap icon-slate">💬</div>
+              <div class="q-content">
+                <span class="q-title">Quote</span>
+                <span class="q-desc">Böyük aforizm & sitat</span>
+              </div>
+            </button>
+
+            <!-- 14. Marquee -->
+            <button type="button" class="quick-mod-card" data-cat="engage" onclick="openCreateModal('marquee')">
+              <div class="q-icon-wrap icon-red">📢</div>
+              <div class="q-content">
+                <span class="q-title">Marquee</span>
+                <span class="q-desc">Canlı hərəkət edən elan</span>
+              </div>
+            </button>
+
+            <!-- 15. Form -->
+            <button type="button" class="quick-mod-card" data-cat="engage" onclick="openCreateModal('form')">
+              <div class="q-icon-wrap icon-emerald">📝</div>
+              <div class="q-content">
+                <span class="q-title">Form</span>
+                <span class="q-desc">Qeydiyyat & sorğu formu</span>
+              </div>
+            </button>
+
+            <!-- 16. Collect emails -->
+            <button type="button" class="quick-mod-card" data-cat="engage" onclick="openCreateModal('collect_emails')">
+              <div class="q-icon-wrap icon-blue">📬</div>
+              <div class="q-content">
+                <span class="q-title">Collect emails</span>
+                <span class="q-desc">Email bülleten abunəliyi</span>
+              </div>
+            </button>
+
+            <!-- 17. Donate -->
+            <button type="button" class="quick-mod-card" data-cat="action" onclick="openCreateModal('donate')">
+              <div class="q-icon-wrap icon-amber">☕</div>
+              <div class="q-content">
+                <span class="q-title">Donate</span>
+                <span class="q-desc">Buy Me a Coffee & dəstək</span>
+              </div>
+            </button>
+
+            <!-- 18. Follow -->
+            <button type="button" class="quick-mod-card" data-cat="action" onclick="openCreateModal('follow')">
+              <div class="q-icon-wrap icon-blue">👥</div>
+              <div class="q-content">
+                <span class="q-title">Follow</span>
+                <span class="q-desc">Sosial şəbəkə düymələri</span>
+              </div>
+            </button>
+
+            <!-- 19. Booking calendar -->
+            <button type="button" class="quick-mod-card" data-cat="action" onclick="openCreateModal('booking')">
+              <div class="q-icon-wrap icon-purple">📅</div>
+              <div class="q-content">
+                <span class="q-title">Booking calendar</span>
+                <span class="q-desc">Görüş & rezervasiya</span>
+              </div>
+            </button>
+
+            <!-- 20. Countdown -->
+            <button type="button" class="quick-mod-card" data-cat="engage" onclick="openCreateModal('countdown')">
+              <div class="q-icon-wrap icon-amber">⏳</div>
+              <div class="q-content">
+                <span class="q-title">Countdown</span>
+                <span class="q-desc">Canlı vaxt geri sayımı</span>
+              </div>
+            </button>
+
+            <!-- 21. FAQ -->
+            <button type="button" class="quick-mod-card" data-cat="trust" onclick="openCreateModal('faq')">
+              <div class="q-icon-wrap icon-emerald">❓</div>
+              <div class="q-content">
+                <span class="q-title">FAQ</span>
+                <span class="q-desc">Tez-tez verilən suallar</span>
+              </div>
+            </button>
+
+            <!-- 22. Testimonials -->
+            <button type="button" class="quick-mod-card" data-cat="trust" onclick="openCreateModal('testimonials')">
+              <div class="q-icon-wrap icon-amber">⭐</div>
+              <div class="q-content">
+                <span class="q-title">Testimonials</span>
+                <span class="q-desc">Müştəri rəyləri & ulduz</span>
+              </div>
+            </button>
+
+            <!-- 23. Heading -->
+            <button type="button" class="quick-mod-card" data-cat="structure" onclick="openCreateModal('heading')">
+              <div class="q-icon-wrap icon-slate">🏷️</div>
+              <div class="q-content">
+                <span class="q-title">Heading</span>
+                <span class="q-desc">Bölmə başlığı & xətt</span>
+              </div>
+            </button>
+
+            <!-- 24. Folder -->
+            <button type="button" class="quick-mod-card" data-cat="structure" onclick="openCreateModal('folder')">
+              <div class="q-icon-wrap icon-indigo">📁</div>
+              <div class="q-content">
+                <span class="q-title">Folder</span>
+                <span class="q-desc">Qatlanan qovluq bölməsi</span>
+              </div>
+            </button>
+
+            <!-- 25. Tabs -->
+            <button type="button" class="quick-mod-card" data-cat="structure" onclick="openCreateModal('tabs')">
+              <div class="q-icon-wrap icon-purple">📑</div>
+              <div class="q-content">
+                <span class="q-title">New tab</span>
+                <span class="q-desc">Ayrı sekme / tablar</span>
               </div>
             </button>
           </div>
@@ -450,12 +637,41 @@
         <div class="form-group">
           <label for="moduleTypeSelect">Modul Növü</label>
           <select id="moduleTypeSelect" class="form-control">
-            <option value="link">🔘 Standart Keçid (Link Button)</option>
-            <option value="card">🖼️ Şəkilli Kart (Card with Thumbnail & Desc)</option>
-            <option value="text">✍️ Mətn / Bölmə Başlığı (Heading & Text)</option>
-            <option value="banner">📸 Şəkil / Banner Afişası (Poster Banner)</option>
-            <option value="embed">🎬 Media Pleyer (YouTube & Spotify Embed)</option>
-            <option value="divider">➖ Bölmə Ayırıcı (Divider Line / Label)</option>
+            <optgroup label="Keçidlər & Əlaqə">
+              <option value="url">🔗 URL button (Vebsayt və ya mağaza linki)</option>
+              <option value="discount">🏷️ Discount code (Endirim kodu və kupon)</option>
+              <option value="email">✉️ Email button (Birbaşa email açma)</option>
+              <option value="file">📄 File button (Fayl yükləmə, PDF, CV)</option>
+              <option value="donate">☕ Donate (İanə, Buy Me a Coffee)</option>
+              <option value="follow">👥 Follow (Sosial şəbəkələrdə izləmə)</option>
+              <option value="booking">📅 Booking calendar (Rezervasiya və görüş)</option>
+            </optgroup>
+            <optgroup label="Məzmun & Media">
+              <option value="image">🖼️ Image button (Geniş şəkil və poster)</option>
+              <option value="audio">🎵 Audio (Spotify, musiqi & pleylist)</option>
+              <option value="video">🎬 Video (YouTube, Vimeo video pleyer)</option>
+              <option value="instagram">📷 Instagram Sync (Instagram paylaşımları)</option>
+              <option value="text">✍️ Text (Mətn və hekayə bloku)</option>
+            </optgroup>
+            <optgroup label="Marketinq & Cəlb Etmə">
+              <option value="form">📝 Form (Qeydiyyat & əlaqə formu)</option>
+              <option value="collect_emails">📬 Collect emails (Email bülleten abunəliyi)</option>
+              <option value="countdown">⏳ Countdown (Canlı geri sayım taymeri)</option>
+              <option value="sticky_note">📌 Sticky note (Lentli rəngli qeyd kağızı)</option>
+              <option value="marquee">📢 Marquee (Hərəkət edən canlı elan sətri)</option>
+            </optgroup>
+            <optgroup label="Haqqında & Etibar">
+              <option value="resume">💼 Resume (İş təcrübəsi və vəzifələr)</option>
+              <option value="timeline">🗺️ Timeline (Yol xəritəsi & addımlar)</option>
+              <option value="quote">💬 Quote (Böyük sitat və aforizm)</option>
+              <option value="testimonials">⭐ Testimonials (Müştəri rəyləri & ulduzlar)</option>
+              <option value="faq">❓ FAQ (Açılıb-bağlanan suallar)</option>
+            </optgroup>
+            <optgroup label="Struktur">
+              <option value="heading">🏷️ Heading (Bölmə başlığı və ya ayırıcı)</option>
+              <option value="folder">📁 Folder (Qatlanan qovluq bölməsi)</option>
+              <option value="tabs">📑 New tab (Yeni sekme / tablar)</option>
+            </optgroup>
           </select>
         </div>
 
@@ -468,13 +684,60 @@
         <!-- Field: Target URL -->
         <div class="form-group" id="fGroupUrl">
           <label id="lblUrl" for="moduleUrl">Keçid (URL)</label>
-          <input type="url" id="moduleUrl" class="form-control" placeholder="https://example.com və ya YouTube/Spotify linki">
+          <input type="url" id="moduleUrl" class="form-control" placeholder="https://example.com">
         </div>
 
         <!-- Field: Description / Text Content -->
         <div class="form-group" id="fGroupDesc" style="display:none;">
           <label id="lblDesc" for="moduleDesc">Mətn / Təsvir</label>
-          <textarea id="moduleDesc" class="form-control" rows="3" placeholder="Kart təsviri və ya mətn bloku..."></textarea>
+          <textarea id="moduleDesc" class="form-control" rows="3" placeholder="Açıqlama və ya məzmun..."></textarea>
+        </div>
+
+        <!-- Extra: Discount Code -->
+        <div class="form-group" id="fGroupExtraCode" style="display:none;">
+          <label for="moduleExtraCode">Endirim Kodu (Promo Code)</label>
+          <input type="text" id="moduleExtraCode" class="form-control" placeholder="Məs: YAY20, SAVE50, VIPCREATOR">
+        </div>
+
+        <!-- Extra: Countdown Target Date -->
+        <div class="form-group" id="fGroupExtraDate" style="display:none;">
+          <label for="moduleExtraDate">Geri Sayım Üçün Hədəf Tarix və Saat</label>
+          <input type="datetime-local" id="moduleExtraDate" class="form-control">
+        </div>
+
+        <!-- Extra: Company & Period for Resume -->
+        <div class="form-group" id="fGroupExtraCompany" style="display:none;">
+          <label for="moduleExtraCompany">Şirkət və ya Təşkilat</label>
+          <input type="text" id="moduleExtraCompany" class="form-control" placeholder="Məs: Google, Spotify, Freelance">
+        </div>
+        <div class="form-group" id="fGroupExtraPeriod" style="display:none;">
+          <label for="moduleExtraPeriod">Dövr / Müddət</label>
+          <input type="text" id="moduleExtraPeriod" class="form-control" placeholder="Məs: 2023 - Hazırda, 2 il">
+        </div>
+
+        <!-- Extra: Author / Role for Quote & Testimonials -->
+        <div class="form-group" id="fGroupExtraAuthor" style="display:none;">
+          <label for="moduleExtraAuthor">Müəllif / Müştəri Adı</label>
+          <input type="text" id="moduleExtraAuthor" class="form-control" placeholder="Məs: Əli Məmmədov və ya Stiv Cobs">
+        </div>
+        <div class="form-group" id="fGroupExtraRole" style="display:none;">
+          <label for="moduleExtraRole">Vəzifə və ya Status</label>
+          <input type="text" id="moduleExtraRole" class="form-control" placeholder="Məs: Dizayner, CEO, Daimi Müştəri">
+        </div>
+
+        <!-- Extra: Custom Button / CTA Text -->
+        <div class="form-group" id="fGroupExtraBtnText" style="display:none;">
+          <label for="moduleExtraBtnText">Düymə Üzərində Yazı (CTA Text)</label>
+          <input type="text" id="moduleExtraBtnText" class="form-control" placeholder="Məs: İndi Qeydiyyatdan Keç, Abunə Ol">
+        </div>
+
+        <!-- Extra: Sticky Note Color -->
+        <div class="form-group" id="fGroupExtraColor" style="display:none;">
+          <label for="moduleExtraColor">Qeyd Kağızının Fon Rəngi</label>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <input type="color" id="moduleExtraColor" value="#fef08a" style="width:48px;height:38px;padding:2px;cursor:pointer;border-radius:8px;border:1px solid #cbd5e1;">
+            <span style="font-size:12px;color:#64748b;">(Sarı, Çəhrayı, Mavi və s.)</span>
+          </div>
         </div>
 
         <!-- Field: Image URL (Thumbnail or Banner) -->

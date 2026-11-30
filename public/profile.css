@@ -751,5 +751,804 @@ body.is-preview-mode .profile-container {
   min-height: 100vh;
 }
 
+/* ==========================================================================
+   Comprehensive 25 Modular Blocks Styles
+   ========================================================================== */
+
+/* 1. Discount Code Module */
+.module-discount-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card-bg);
+  border: 1px dashed var(--card-border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  box-shadow: var(--card-shadow);
+  gap: 12px;
+  transition: all 0.2s ease;
+}
+.module-discount-box:hover {
+  border-color: #f59e0b;
+  transform: translateY(-2px);
+}
+.discount-box-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.discount-box-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+.discount-box-texts {
+  min-width: 0;
+}
+.discount-box-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.3;
+}
+.discount-box-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.discount-copy-badge {
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+.discount-copy-badge:hover {
+  background: #fde68a;
+  transform: scale(1.05);
+}
+.badge-code {
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: #b45309;
+}
+.badge-action {
+  font-size: 10px;
+  color: #92400e;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+/* 2. Email & File Cards */
+.module-email-card .link-icon {
+  background: rgba(37, 99, 235, 0.1);
+}
+.module-file-card .link-icon {
+  background: rgba(16, 185, 129, 0.1);
+}
+.download-badge {
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg);
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  color: var(--primary);
+}
+
+/* 3. Image Button / Photo Card */
+.module-image-card {
+  width: 100%;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--card-border);
+  background: #000;
+}
+.img-card-link {
+  display: block;
+  position: relative;
+  text-decoration: none;
+}
+.img-card-src {
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+.module-image-card:hover .img-card-src {
+  transform: scale(1.03);
+}
+.img-card-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 18px;
+  background: linear-gradient(to top, rgba(0,0,0,0.75), transparent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 4. Audio Block */
+.module-audio-card {
+  width: 100%;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--card-shadow);
+}
+.audio-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary);
+}
+
+/* 5. Resume / Career Card */
+.module-resume-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  box-shadow: var(--card-shadow);
+  text-align: left;
+}
+.resume-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.resume-role {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.resume-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  background: var(--bg);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+.resume-company {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3b82f6;
+  margin-bottom: 8px;
+}
+.resume-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* 6. Instagram Sync Grid */
+.module-instagram-sync {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--card-shadow);
+}
+.insta-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.insta-user {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+.insta-sync-pill {
+  font-size: 11px;
+  color: #10b981;
+  font-weight: 600;
+}
+.insta-grid-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.insta-photo {
+  width: 100%;
+  aspect-ratio: 1/1;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+  background: #f1f5f9;
+}
+
+/* 7. Sticky Note */
+.module-sticky-note {
+  border-radius: 8px;
+  padding: 24px 20px 18px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.05);
+  position: relative;
+  text-align: center;
+  transform: rotate(-1deg);
+  margin: 12px 6px;
+  color: #1c1917;
+}
+.sticky-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 70px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px dashed rgba(0,0,0,0.15);
+  backdrop-filter: blur(2px);
+}
+.sticky-title {
+  font-size: 16px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.sticky-desc {
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0.9;
+}
+
+/* 8. Timeline / Milestones */
+.module-timeline-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--card-shadow);
+  text-align: left;
+}
+.timeline-head {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--primary);
+}
+.timeline-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.timeline-step-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.timeline-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.timeline-step-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+/* 9. Standout Quote */
+.module-quote-card {
+  background: var(--card-bg);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  box-shadow: var(--card-shadow);
+  text-align: left;
+  position: relative;
+}
+.quote-symbol {
+  font-size: 36px;
+  line-height: 1;
+  color: var(--text-muted);
+  opacity: 0.3;
+  display: block;
+  margin-bottom: -10px;
+}
+.quote-content {
+  font-size: 16px;
+  font-weight: 600;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--primary);
+}
+.quote-author-line {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.quote-role-text {
+  font-weight: normal;
+  opacity: 0.8;
+}
+
+/* 10. Marquee Moving Banner */
+.module-marquee-card {
+  width: 100%;
+  overflow: hidden;
+  background: var(--primary);
+  color: var(--bg);
+  border-radius: var(--radius);
+  padding: 12px 0;
+  white-space: nowrap;
+  box-shadow: var(--card-shadow);
+}
+.marquee-inner-track {
+  display: inline-flex;
+  gap: 20px;
+  animation: profileMarquee 18s linear infinite;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+@keyframes profileMarquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* 11. Interactive Form Card */
+.module-form-box {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--card-shadow);
+  text-align: left;
+}
+.form-box-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--primary);
+}
+.form-box-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+.form-box-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.form-box-input, .form-box-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--primary);
+  font-size: 13px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.form-box-btn {
+  background: var(--primary);
+  color: var(--bg);
+  border: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.form-box-btn:hover {
+  opacity: 0.9;
+}
+
+/* 12. Email Subscription Capture */
+.module-email-capture-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+.capture-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+.capture-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+.capture-form-row {
+  display: flex;
+  gap: 8px;
+}
+.capture-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--primary);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+.capture-btn {
+  background: var(--primary);
+  color: var(--bg);
+  border: none;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* 13. Donate Card */
+.module-donate-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+.donate-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--primary);
+}
+.donate-card-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+.donate-btn-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.donate-service-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.donate-service-btn.paypal { background: #0070ba; color: white; }
+.donate-service-btn.coffee { background: #ffdd00; color: #000000; }
+
+/* 14. Follow Badges Card */
+.module-follow-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+.follow-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--primary);
+}
+.follow-badges-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.follow-badge-item {
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  background: var(--bg);
+  color: var(--primary);
+  border: 1px solid var(--card-border);
+  transition: transform 0.15s;
+}
+.follow-badge-item:hover {
+  transform: translateY(-2px);
+}
+
+/* 15. Booking Card */
+.module-booking-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  box-shadow: var(--card-shadow);
+  gap: 12px;
+}
+.booking-card-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.booking-cal-icon {
+  font-size: 24px;
+}
+.booking-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.booking-card-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.booking-card-btn {
+  background: var(--primary);
+  color: var(--bg);
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 16. Countdown Timer Card */
+.module-countdown-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+.cd-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  color: var(--primary);
+}
+.cd-timer-grid {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.cd-unit-box {
+  background: var(--bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cd-num {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.1;
+  font-family: monospace;
+}
+.cd-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.cd-action-btn {
+  display: inline-block;
+  background: var(--primary);
+  color: var(--bg);
+  padding: 8px 20px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* 17. FAQ Accordion Card */
+.module-faq-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  box-shadow: var(--card-shadow);
+  text-align: left;
+}
+.faq-card-head {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--primary);
+}
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.faq-item {
+  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 8px;
+}
+.faq-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.faq-question {
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--primary);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.faq-question::-webkit-details-marker {
+  display: none;
+}
+.faq-answer {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-top: 6px;
+}
+
+/* 18. Customer Testimonials */
+.module-testimonial-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 18px 22px;
+  box-shadow: var(--card-shadow);
+  text-align: center;
+}
+.testi-rating {
+  color: #f59e0b;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.testi-quote {
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--primary);
+  margin-bottom: 8px;
+}
+.testi-client {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* 19. Heading Block */
+.module-heading-block {
+  width: 100%;
+  margin: 12px 0 6px;
+  text-align: center;
+}
+.heading-line-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.heading-line-left, .heading-line-right {
+  flex: 1;
+  height: 1px;
+  background: var(--card-border);
+}
+.heading-block-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.heading-block-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* 20. Collapsible Folder */
+.module-folder-wrap {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  text-align: left;
+}
+.folder-header-btn {
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--primary);
+  list-style: none;
+}
+.folder-header-btn::-webkit-details-marker {
+  display: none;
+}
+.folder-inner-body {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--card-border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.folder-main-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-weight: 700;
+  color: #3b82f6;
+  text-decoration: none;
+}
+
+/* 21. Tabs Nav Bar */
+.module-tabs-bar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.tab-item-pill {
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tab-item-pill.active {
+  background: var(--primary);
+  color: var(--bg);
+  border-color: var(--primary);
+}
+
+
 
 

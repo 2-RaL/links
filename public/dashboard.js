@@ -163,6 +163,12 @@ function updateLivePreview() {
     flushGrid();
 
     const type = l.type || 'link';
+    let extra = {};
+    try {
+      extra = typeof l.extra_data === 'string' ? JSON.parse(l.extra_data || '{}') : (l.extra_data || {});
+    } catch {
+      extra = {};
+    }
 
     if (type === 'divider') {
       blocksHtml.push(`
@@ -170,11 +176,338 @@ function updateLivePreview() {
           ${l.title ? `<span class="divider-text">${escapeHtml(l.title)}</span>` : '<hr class="divider-line">'}
         </div>
       `);
+    } else if (type === 'heading') {
+      blocksHtml.push(`
+        <div class="module-heading-block">
+          <div class="heading-line-wrap">
+            <div class="heading-line-left"></div>
+            <div class="heading-block-title">${escapeHtml(l.title || '')}</div>
+            <div class="heading-line-right"></div>
+          </div>
+          ${l.description ? `<div class="heading-block-desc">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
     } else if (type === 'text') {
       blocksHtml.push(`
         <div class="module-text-block">
           ${l.title ? `<h3 class="text-block-heading">${escapeHtml(l.title)}</h3>` : ''}
           ${l.description ? `<div class="text-block-content">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
+    } else if (type === 'discount') {
+      const discountCode = extra.code || l.url || 'PROMO';
+      blocksHtml.push(`
+        <div class="module-discount-box">
+          <div class="discount-box-left">
+            <span class="discount-box-icon">🏷️</span>
+            <div class="discount-box-texts">
+              <div class="discount-box-title">${escapeHtml(l.title || 'Endirim Kodu')}</div>
+              ${l.description ? `<div class="discount-box-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <button type="button" class="discount-copy-badge" onclick="copyDiscountCode(this, '${escapeHtml(discountCode)}', '${escapeHtml(l.url || '')}')">
+            <span class="badge-code">${escapeHtml(discountCode)}</span>
+            <span class="badge-action">Kopyala</span>
+          </button>
+        </div>
+      `);
+    } else if (type === 'email') {
+      const emailAddr = (l.url || '').replace(/^mailto:/i, '');
+      blocksHtml.push(`
+        <a href="mailto:${escapeHtml(emailAddr)}" class="link-card module-email-card">
+          <div class="link-card-content">
+            <span class="link-icon">✉️</span>
+            <div>
+              <div class="link-title">${escapeHtml(l.title || 'Mənə email yazın')}</div>
+              ${l.description ? `<div class="card-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <span class="link-arrow">↗</span>
+        </a>
+      `);
+    } else if (type === 'file') {
+      blocksHtml.push(`
+        <a href="${escapeHtml(l.url || '#')}" download target="_blank" rel="noopener" class="link-card module-file-card">
+          <div class="link-card-content">
+            <span class="link-icon">📄</span>
+            <div>
+              <div class="link-title">${escapeHtml(l.title || 'Faylı Yüklə')}</div>
+              ${l.description ? `<div class="card-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <span class="download-badge">Yüklə ⬇</span>
+        </a>
+      `);
+    } else if (type === 'image') {
+      const imgSrc = l.image_url || l.thumbnail || '/assets/avatar-donika.parker.jpg';
+      blocksHtml.push(`
+        <div class="module-image-card">
+          ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="img-card-link">` : '<div class="img-card-link">'}
+            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(l.title || 'Şəkil')}" class="img-card-src">
+            ${l.title ? `<div class="img-card-caption">${escapeHtml(l.title)}</div>` : ''}
+          ${l.url ? `</a>` : '</div>'}
+        </div>
+      `);
+    } else if (type === 'audio') {
+      const embedInfo = getEmbedInfo(l.url);
+      blocksHtml.push(`
+        <div class="module-audio-card">
+          <div class="audio-card-title">🎵 ${escapeHtml(l.title || 'Audio / Pleylist')}</div>
+          ${embedInfo && embedInfo.type === 'spotify' ? `
+            <iframe src="${escapeHtml(embedInfo.embedUrl)}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
+          ` : `
+            <audio controls style="width: 100%; border-radius: 8px; margin-top: 6px;">
+              <source src="${escapeHtml(l.url || '')}">
+              Brauzeriniz bu audionu dəstəkləmir.
+            </audio>
+            ${l.description ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">${escapeHtml(l.description)}</div>` : ''}
+          `}
+        </div>
+      `);
+    } else if (type === 'video' || type === 'embed') {
+      const embedInfo = getEmbedInfo(l.url);
+      if (embedInfo && embedInfo.type === 'youtube') {
+        blocksHtml.push(`
+          <div class="module-embed-block">
+            ${l.title ? `<div class="embed-title">🎬 ${escapeHtml(l.title)}</div>` : ''}
+            <div class="embed-wrapper video-16-9">
+              <iframe src="${escapeHtml(embedInfo.embedUrl)}" title="${escapeHtml(l.title || 'Video')}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+          </div>
+        `);
+      } else if (embedInfo && embedInfo.type === 'spotify') {
+        blocksHtml.push(`
+          <div class="module-embed-block">
+            ${l.title ? `<div class="embed-title">🎵 ${escapeHtml(l.title)}</div>` : ''}
+            <div class="embed-wrapper spotify-embed">
+              <iframe src="${escapeHtml(embedInfo.embedUrl)}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
+            </div>
+          </div>
+        `);
+      } else {
+        blocksHtml.push(`
+          <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="link-card">
+            <div class="link-card-content">
+              <span class="link-icon">🎬</span>
+              <div><div class="link-title">${escapeHtml(l.title || 'Videoya bax')}</div></div>
+            </div>
+            <span class="link-arrow">→</span>
+          </a>
+        `);
+      }
+    } else if (type === 'resume') {
+      blocksHtml.push(`
+        <div class="module-resume-card">
+          <div class="resume-top">
+            <div class="resume-role">${escapeHtml(l.title || 'Vəzifə')}</div>
+            <span class="resume-badge">${escapeHtml(extra.period || 'Müddət')}</span>
+          </div>
+          <div class="resume-company">${escapeHtml(extra.company || l.url || 'Şirkət / Təşkilat')}</div>
+          ${l.description ? `<div class="resume-desc">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
+    } else if (type === 'instagram') {
+      const handleClean = (l.title || 'instagram').replace('@', '');
+      const defaultPhotos = [
+        l.image_url || '/assets/avatar-donika.parker.jpg',
+        l.thumbnail || '/assets/avatar-katiedoble.jpg',
+        '/assets/avatar-donika.parker.jpg'
+      ];
+      const photos = (extra.photos && Array.isArray(extra.photos) && extra.photos.length) ? extra.photos : defaultPhotos;
+      blocksHtml.push(`
+        <div class="module-instagram-sync">
+          <div class="insta-header">
+            <a href="${escapeHtml(l.url || `https://instagram.com/${handleClean}`)}" target="_blank" rel="noopener" class="insta-user">
+              📷 @${escapeHtml(handleClean)}
+            </a>
+            <span class="insta-sync-pill">● Canlı Sinxron</span>
+          </div>
+          <div class="insta-grid-row">
+            ${photos.slice(0, 3).map(src => `<img src="${escapeHtml(src)}" class="insta-photo" alt="Instagram Post">`).join('')}
+          </div>
+        </div>
+      `);
+    } else if (type === 'sticky_note') {
+      blocksHtml.push(`
+        <div class="module-sticky-note" style="background: ${escapeHtml(extra.bg_color || '#fef08a')};">
+          <div class="sticky-tape"></div>
+          <div class="sticky-title">${escapeHtml(l.title || 'Qeyd')}</div>
+          ${l.description ? `<div class="sticky-desc">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
+    } else if (type === 'timeline') {
+      const steps = (extra.steps && Array.isArray(extra.steps) && extra.steps.length)
+        ? extra.steps
+        : (l.description ? l.description.split('\n').filter(Boolean) : ['Başlanğıc', 'İnkişaf', 'Nəticə']);
+      blocksHtml.push(`
+        <div class="module-timeline-card">
+          <div class="timeline-head">${escapeHtml(l.title || 'Yol Xəritəsi')}</div>
+          <div class="timeline-steps-list">
+            ${steps.map((st, i) => `
+              <div class="timeline-step-item">
+                <span class="timeline-step-num">${i + 1}</span>
+                <span class="timeline-step-text">${escapeHtml(typeof st === 'string' ? st : (st.text || st.title || ''))}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    } else if (type === 'quote') {
+      blocksHtml.push(`
+        <div class="module-quote-card">
+          <span class="quote-symbol">“</span>
+          <div class="quote-content">${escapeHtml(l.title || l.description || 'Sitat')}</div>
+          ${(extra.author || l.description) ? `
+            <div class="quote-author-line">
+              — ${escapeHtml(extra.author || l.description)} ${extra.role ? `<span class="quote-role-text">(${escapeHtml(extra.role)})</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `);
+    } else if (type === 'marquee') {
+      const bannerText = l.title || l.description || 'XÜSUSİ ELAN';
+      blocksHtml.push(`
+        <div class="module-marquee-card">
+          <div class="marquee-inner-track">
+            <span>${escapeHtml(bannerText)}</span>
+            <span>✦</span>
+            <span>${escapeHtml(l.description || bannerText)}</span>
+            <span>✦</span>
+            <span>${escapeHtml(bannerText)}</span>
+            <span>✦</span>
+          </div>
+        </div>
+      `);
+    } else if (type === 'form') {
+      blocksHtml.push(`
+        <div class="module-form-box">
+          <div class="form-box-title">${escapeHtml(l.title || 'Əlaqə Formu')}</div>
+          ${l.description ? `<div class="form-box-desc">${escapeHtml(l.description)}</div>` : ''}
+          <form onsubmit="handleProfileFormSubmit(event, this)">
+            <div class="form-box-fields">
+              <input type="text" class="form-box-input" placeholder="Adınız və Soyadınız" required>
+              <input type="email" class="form-box-input" placeholder="Email ünvanınız" required>
+              <textarea class="form-box-textarea" rows="3" placeholder="Mesajınız və ya sorğunuz..." required></textarea>
+              <button type="submit" class="form-box-btn">${escapeHtml(extra.btn_text || 'Göndər')}</button>
+            </div>
+          </form>
+        </div>
+      `);
+    } else if (type === 'collect_emails') {
+      blocksHtml.push(`
+        <div class="module-email-capture-card">
+          <div class="capture-title">${escapeHtml(l.title || 'Bülletenə Abunə Olun')}</div>
+          ${l.description ? `<div class="capture-desc">${escapeHtml(l.description)}</div>` : ''}
+          <form onsubmit="handleEmailCaptureSubmit(event, this)" class="capture-form-row">
+            <input type="email" class="capture-input" placeholder="Emailinizi daxil edin..." required>
+            <button type="submit" class="capture-btn">${escapeHtml(extra.btn_text || 'Abunə Ol')}</button>
+          </form>
+        </div>
+      `);
+    } else if (type === 'donate') {
+      blocksHtml.push(`
+        <div class="module-donate-card">
+          <div class="donate-card-title">☕ ${escapeHtml(l.title || 'Dəstək Olun')}</div>
+          ${l.description ? `<div class="donate-card-desc">${escapeHtml(l.description)}</div>` : ''}
+          <div class="donate-btn-row">
+            <a href="${escapeHtml(l.url || 'https://buymeacoffee.com')}" target="_blank" rel="noopener" class="donate-service-btn coffee">
+              ☕ Buy Me a Coffee
+            </a>
+            ${extra.paypal ? `
+              <a href="${escapeHtml(extra.paypal)}" target="_blank" rel="noopener" class="donate-service-btn paypal">
+                PayPal
+              </a>
+            ` : ''}
+          </div>
+        </div>
+      `);
+    } else if (type === 'follow') {
+      blocksHtml.push(`
+        <div class="module-follow-card">
+          <div class="follow-card-title">${escapeHtml(l.title || 'Bizi İzləyin')}</div>
+          <div class="follow-badges-row">
+            ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="follow-badge-item">İzlə ↗</a>` : ''}
+            <a href="${escapeHtml(extra.instagram || l.url || '#')}" target="_blank" rel="noopener" class="follow-badge-item">Instagram</a>
+            <a href="${escapeHtml(extra.tiktok || '#')}" target="_blank" rel="noopener" class="follow-badge-item">TikTok</a>
+            <a href="${escapeHtml(extra.twitter || '#')}" target="_blank" rel="noopener" class="follow-badge-item">X (Twitter)</a>
+          </div>
+        </div>
+      `);
+    } else if (type === 'booking') {
+      blocksHtml.push(`
+        <div class="module-booking-card">
+          <div class="booking-card-left">
+            <span class="booking-cal-icon">📅</span>
+            <div>
+              <div class="booking-card-title">${escapeHtml(l.title || 'Görüş Təyin Et')}</div>
+              ${l.description ? `<div class="booking-card-desc">${escapeHtml(l.description)}</div>` : ''}
+            </div>
+          </div>
+          <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="booking-card-btn">Rezerv Et 📅</a>
+        </div>
+      `);
+    } else if (type === 'countdown') {
+      const targetDate = extra.target_date || '2026-12-31T23:59:59';
+      blocksHtml.push(`
+        <div class="module-countdown-card" data-target="${escapeHtml(targetDate)}">
+          <div class="cd-card-title">⏳ ${escapeHtml(l.title || 'Geri Sayım')}</div>
+          <div class="cd-timer-grid">
+            <div class="cd-unit-box"><span class="cd-num cd-days">00</span><span class="cd-label">Gün</span></div>
+            <div class="cd-unit-box"><span class="cd-num cd-hours">00</span><span class="cd-label">Saat</span></div>
+            <div class="cd-unit-box"><span class="cd-num cd-minutes">00</span><span class="cd-label">Dəqiqə</span></div>
+            <div class="cd-unit-box"><span class="cd-num cd-seconds">00</span><span class="cd-label">Saniyə</span></div>
+          </div>
+          ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="cd-action-btn">${escapeHtml(extra.btn_text || 'İndi İştirak Et')}</a>` : ''}
+        </div>
+      `);
+    } else if (type === 'faq') {
+      const items = (extra.items && Array.isArray(extra.items) && extra.items.length)
+        ? extra.items
+        : [
+            { q: l.title || 'Necə sifariş verə bilərəm?', a: l.description || 'Keçid linkinə daxil olaraq rahat şəkildə sifarişinizi tamamlaya bilərsiniz.' },
+            { q: 'Çatdırılma nə qədər vaxt aparır?', a: 'Sifarişlər 1-3 iş günü ərzində ünvana çatdırılır.' }
+          ];
+      blocksHtml.push(`
+        <div class="module-faq-card">
+          <div class="faq-card-head">❓ ${escapeHtml(l.title || 'Tez-tez Verilən Suallar')}</div>
+          <div class="faq-list">
+            ${items.map(item => `
+              <details class="faq-item">
+                <summary class="faq-question">${escapeHtml(item.q || item.question || '')} <span>▾</span></summary>
+                <div class="faq-answer">${escapeHtml(item.a || item.answer || '')}</div>
+              </details>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    } else if (type === 'testimonials') {
+      const ratingStars = '⭐'.repeat(extra.rating ? Math.min(5, Math.max(1, parseInt(extra.rating, 10))) : 5);
+      blocksHtml.push(`
+        <div class="module-testimonial-card">
+          <div class="testi-rating">${ratingStars}</div>
+          <div class="testi-quote">“${escapeHtml(l.description || l.title || 'Mükəmməl xidmət!')}”</div>
+          <div class="testi-client">— ${escapeHtml(extra.author || l.title || 'Məmnun Müştəri')}</div>
+        </div>
+      `);
+    } else if (type === 'folder') {
+      blocksHtml.push(`
+        <details class="module-folder-wrap">
+          <summary class="folder-header-btn">
+            <span>📁 ${escapeHtml(l.title || 'Qovluq')}</span>
+            <span>▾</span>
+          </summary>
+          <div class="folder-inner-body">
+            ${l.description ? `<div>${escapeHtml(l.description)}</div>` : ''}
+            ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="folder-main-link">Keçidi aç ↗</a>` : ''}
+          </div>
+        </details>
+      `);
+    } else if (type === 'tabs') {
+      const tabList = (extra.tabs && Array.isArray(extra.tabs) && extra.tabs.length) ? extra.tabs : ['Yenilər', 'Populyar'];
+      blocksHtml.push(`
+        <div class="module-tabs-bar">
+          <div class="tab-item-pill active">${escapeHtml(l.title || 'Bütün')}</div>
+          ${tabList.map(tab => `<div class="tab-item-pill">${escapeHtml(tab)}</div>`).join('')}
         </div>
       `);
     } else if (type === 'banner') {
@@ -187,39 +520,6 @@ function updateLivePreview() {
           ${l.url ? `</a>` : ''}
         </div>
       `);
-    } else if (type === 'embed') {
-      const embedInfo = getEmbedInfo(l.url);
-      if (embedInfo) {
-        if (embedInfo.type === 'youtube') {
-          blocksHtml.push(`
-            <div class="module-embed-block">
-              ${l.title ? `<div class="embed-title">${escapeHtml(l.title)}</div>` : ''}
-              <div class="embed-wrapper video-16-9">
-                <iframe src="${escapeHtml(embedInfo.embedUrl)}" title="${escapeHtml(l.title || 'Video')}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-              </div>
-            </div>
-          `);
-        } else if (embedInfo.type === 'spotify') {
-          blocksHtml.push(`
-            <div class="module-embed-block">
-              ${l.title ? `<div class="embed-title">${escapeHtml(l.title)}</div>` : ''}
-              <div class="embed-wrapper spotify-embed">
-                <iframe src="${escapeHtml(embedInfo.embedUrl)}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
-              </div>
-            </div>
-          `);
-        }
-      } else {
-        blocksHtml.push(`
-          <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="link-card">
-            <div class="link-card-content">
-              <span class="link-icon">🎬</span>
-              <div><div class="link-title">${escapeHtml(l.title || l.url)}</div></div>
-            </div>
-            <span class="link-arrow">→</span>
-          </a>
-        `);
-      }
     } else if (type === 'card' || ((l.image_url || l.thumbnail) && l.description)) {
       const thumb = l.image_url || l.thumbnail;
       blocksHtml.push(`
@@ -292,6 +592,50 @@ function updateLivePreview() {
       </a>
     </div>
   </main>
+  <script>
+    function copyDiscountCode(btn, code, url) {
+      if (!code) return;
+      navigator.clipboard.writeText(code).then(() => {
+        const actionSpan = btn.querySelector('.badge-action');
+        const oldText = actionSpan ? actionSpan.innerText : '';
+        if (actionSpan) actionSpan.innerText = 'Kopyalandı! ✓';
+        btn.style.background = '#86efac';
+        setTimeout(() => {
+          if (actionSpan) actionSpan.innerText = oldText || 'Kopyala';
+          btn.style.background = '';
+        }, 1200);
+      }).catch(() => { prompt('Kod:', code); });
+    }
+    function handleProfileFormSubmit(e, form) {
+      e.preventDefault();
+      alert('Mesajınız uğurla çatdırıldı! (Canlı önizləmə)');
+      form.reset();
+    }
+    function handleEmailCaptureSubmit(e, form) {
+      e.preventDefault();
+      alert('Emailiniz uğurla abunə olundu! (Canlı önizləmə)');
+      form.reset();
+    }
+    document.querySelectorAll('.module-countdown-card[data-target]').forEach(card => {
+      const targetStr = card.getAttribute('data-target');
+      if (!targetStr) return;
+      const targetTime = new Date(targetStr).getTime();
+      const dEl = card.querySelector('.cd-days');
+      const hEl = card.querySelector('.cd-hours');
+      const mEl = card.querySelector('.cd-minutes');
+      const sEl = card.querySelector('.cd-seconds');
+      function updateClock() {
+        const now = Date.now();
+        const diff = Math.max(0, targetTime - now);
+        if (dEl) dEl.innerText = String(Math.floor(diff / (1000 * 60 * 60 * 24))).padStart(2, '0');
+        if (hEl) hEl.innerText = String(Math.floor((diff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
+        if (mEl) mEl.innerText = String(Math.floor((diff / 1000 / 60) % 60)).padStart(2, '0');
+        if (sEl) sEl.innerText = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+    });
+  </script>
 </body>
 </html>`;
 
@@ -617,25 +961,61 @@ function renderLinks() {
     let defaultIcon = '🔗';
 
     if (type === 'card') {
-      badgeClass = 'badge-card';
-      badgeLabel = 'Şəkilli Kart';
-      defaultIcon = '🖼️';
+      badgeClass = 'badge-card'; badgeLabel = 'Şəkilli Kart'; defaultIcon = '🖼️';
     } else if (type === 'text') {
-      badgeClass = 'badge-text';
-      badgeLabel = 'Mətn / Başlıq';
-      defaultIcon = '✍️';
+      badgeClass = 'badge-text'; badgeLabel = 'Mətn / Başlıq'; defaultIcon = '✍️';
     } else if (type === 'banner') {
-      badgeClass = 'badge-banner';
-      badgeLabel = 'Banner';
-      defaultIcon = '📸';
+      badgeClass = 'badge-banner'; badgeLabel = 'Banner'; defaultIcon = '📸';
     } else if (type === 'embed') {
-      badgeClass = 'badge-embed';
-      badgeLabel = 'Media';
-      defaultIcon = '🎬';
+      badgeClass = 'badge-embed'; badgeLabel = 'Media'; defaultIcon = '🎬';
     } else if (type === 'divider') {
-      badgeClass = 'badge-divider';
-      badgeLabel = 'Ayırıcı';
-      defaultIcon = '➖';
+      badgeClass = 'badge-divider'; badgeLabel = 'Ayırıcı'; defaultIcon = '➖';
+    } else if (type === 'discount') {
+      badgeClass = 'badge-discount'; badgeLabel = 'Endirim Kodu'; defaultIcon = '🏷️';
+    } else if (type === 'email') {
+      badgeClass = 'badge-email'; badgeLabel = 'Email Button'; defaultIcon = '✉️';
+    } else if (type === 'file') {
+      badgeClass = 'badge-file'; badgeLabel = 'File Button'; defaultIcon = '📄';
+    } else if (type === 'image') {
+      badgeClass = 'badge-card'; badgeLabel = 'Image Button'; defaultIcon = '🖼️';
+    } else if (type === 'audio') {
+      badgeClass = 'badge-audio'; badgeLabel = 'Audio'; defaultIcon = '🎵';
+    } else if (type === 'video') {
+      badgeClass = 'badge-video'; badgeLabel = 'Video'; defaultIcon = '🎬';
+    } else if (type === 'resume') {
+      badgeClass = 'badge-resume'; badgeLabel = 'Resume'; defaultIcon = '💼';
+    } else if (type === 'instagram') {
+      badgeClass = 'badge-instagram'; badgeLabel = 'Instagram Sync'; defaultIcon = '📷';
+    } else if (type === 'sticky_note') {
+      badgeClass = 'badge-sticky'; badgeLabel = 'Sticky Note'; defaultIcon = '📌';
+    } else if (type === 'timeline') {
+      badgeClass = 'badge-timeline'; badgeLabel = 'Timeline'; defaultIcon = '🗺️';
+    } else if (type === 'quote') {
+      badgeClass = 'badge-quote'; badgeLabel = 'Quote'; defaultIcon = '💬';
+    } else if (type === 'marquee') {
+      badgeClass = 'badge-marquee'; badgeLabel = 'Marquee'; defaultIcon = '📢';
+    } else if (type === 'form') {
+      badgeClass = 'badge-form'; badgeLabel = 'Form'; defaultIcon = '📝';
+    } else if (type === 'collect_emails') {
+      badgeClass = 'badge-capture'; badgeLabel = 'Collect Emails'; defaultIcon = '📬';
+    } else if (type === 'donate') {
+      badgeClass = 'badge-donate'; badgeLabel = 'Donate'; defaultIcon = '☕';
+    } else if (type === 'follow') {
+      badgeClass = 'badge-follow'; badgeLabel = 'Follow'; defaultIcon = '👥';
+    } else if (type === 'booking') {
+      badgeClass = 'badge-booking'; badgeLabel = 'Booking Calendar'; defaultIcon = '📅';
+    } else if (type === 'countdown') {
+      badgeClass = 'badge-countdown'; badgeLabel = 'Countdown'; defaultIcon = '⏳';
+    } else if (type === 'faq') {
+      badgeClass = 'badge-faq'; badgeLabel = 'FAQ'; defaultIcon = '❓';
+    } else if (type === 'testimonials') {
+      badgeClass = 'badge-testimonial'; badgeLabel = 'Testimonials'; defaultIcon = '⭐';
+    } else if (type === 'heading') {
+      badgeClass = 'badge-heading'; badgeLabel = 'Heading'; defaultIcon = '🏷️';
+    } else if (type === 'folder') {
+      badgeClass = 'badge-folder'; badgeLabel = 'Folder'; defaultIcon = '📁';
+    } else if (type === 'tabs') {
+      badgeClass = 'badge-tabs'; badgeLabel = 'New Tab'; defaultIcon = '📑';
     }
 
     const img = l.image_url || l.thumbnail;
@@ -708,6 +1088,20 @@ async function syncOrder() {
   }
 }
 
+// Module Quick Adder Category Filter
+window.filterModQuickAdder = (cat) => {
+  document.querySelectorAll('.btn-filter-mod').forEach(b => {
+    b.classList.toggle('active', b.dataset.modcat === cat);
+  });
+  document.querySelectorAll('#quickModGrid .quick-mod-card').forEach(card => {
+    if (cat === 'all' || card.dataset.cat === cat) {
+      card.style.display = 'flex';
+    } else {
+      card.style.display = 'none';
+    }
+  });
+};
+
 // Modal Form & Dynamic Fields Handling
 const modal = document.getElementById('moduleModal');
 const moduleForm = document.getElementById('moduleForm');
@@ -720,51 +1114,184 @@ const fGroupImage = document.getElementById('fGroupImage');
 const fGroupIcon = document.getElementById('fGroupIcon');
 const fGroupGrid = document.getElementById('fGroupGrid');
 
+const fGroupExtraCode = document.getElementById('fGroupExtraCode');
+const fGroupExtraDate = document.getElementById('fGroupExtraDate');
+const fGroupExtraCompany = document.getElementById('fGroupExtraCompany');
+const fGroupExtraPeriod = document.getElementById('fGroupExtraPeriod');
+const fGroupExtraAuthor = document.getElementById('fGroupExtraAuthor');
+const fGroupExtraRole = document.getElementById('fGroupExtraRole');
+const fGroupExtraBtnText = document.getElementById('fGroupExtraBtnText');
+const fGroupExtraColor = document.getElementById('fGroupExtraColor');
+
 const lblTitle = document.getElementById('lblTitle');
 const lblUrl = document.getElementById('lblUrl');
 const lblDesc = document.getElementById('lblDesc');
 const lblImage = document.getElementById('lblImage');
 
 function updateModalFieldsForType(type) {
+  // Reset all field displays
   fGroupTitle.style.display = 'block';
   fGroupUrl.style.display = 'block';
   fGroupDesc.style.display = 'none';
   fGroupImage.style.display = 'none';
   fGroupIcon.style.display = 'none';
   fGroupGrid.style.display = 'none';
+
+  if (fGroupExtraCode) fGroupExtraCode.style.display = 'none';
+  if (fGroupExtraDate) fGroupExtraDate.style.display = 'none';
+  if (fGroupExtraCompany) fGroupExtraCompany.style.display = 'none';
+  if (fGroupExtraPeriod) fGroupExtraPeriod.style.display = 'none';
+  if (fGroupExtraAuthor) fGroupExtraAuthor.style.display = 'none';
+  if (fGroupExtraRole) fGroupExtraRole.style.display = 'none';
+  if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'none';
+  if (fGroupExtraColor) fGroupExtraColor.style.display = 'none';
+
   document.getElementById('moduleUrl').required = false;
 
-  if (type === 'link') {
-    lblTitle.textContent = 'Başlıq';
+  // Defaults
+  lblTitle.textContent = 'Başlıq';
+  lblUrl.textContent = 'Keçid (URL)';
+  lblDesc.textContent = 'Açıqlama / Təsvir';
+  lblImage.textContent = 'Şəkil URL-i';
+
+  if (type === 'link' || type === 'url') {
+    lblTitle.textContent = 'Düymə Başlığı';
     lblUrl.textContent = 'Keçid (URL)';
     fGroupIcon.style.display = 'block';
     document.getElementById('moduleUrl').required = true;
-  } else if (type === 'card') {
-    lblTitle.textContent = 'Kart Başlığı';
-    lblUrl.textContent = 'Keçid (URL)';
-    lblDesc.textContent = 'Açıqlama / Təsvir / Qiymət';
-    lblImage.textContent = 'Şəkil URL-i (Kvadrat Thumbnail)';
+  } else if (type === 'discount') {
+    lblTitle.textContent = 'Təklif / Brend Başlığı';
+    lblUrl.textContent = 'Mağaza / Təklif Keçidi (URL)';
+    lblDesc.textContent = 'Endirim Qaydası və ya Açıqlaması';
+    fGroupDesc.style.display = 'block';
+    if (fGroupExtraCode) fGroupExtraCode.style.display = 'block';
+  } else if (type === 'email') {
+    lblTitle.textContent = 'Düymə Başlığı (Məs: Mənə email yazın)';
+    lblUrl.textContent = 'Email Ünvanı (Məs: info@example.com)';
+    lblDesc.textContent = 'Əlavə qeyd və ya açıqlama';
+    fGroupDesc.style.display = 'block';
+    document.getElementById('moduleUrl').required = true;
+  } else if (type === 'file') {
+    lblTitle.textContent = 'Faylın Adı (Məs: Portfel PDF, CV)';
+    lblUrl.textContent = 'Faylın Yükləmə Linki (URL)';
+    lblDesc.textContent = 'Fayl haqqında qısa məlumat (Format, ölçü)';
+    fGroupDesc.style.display = 'block';
+    document.getElementById('moduleUrl').required = true;
+  } else if (type === 'card' || type === 'image' || type === 'banner') {
+    lblTitle.textContent = 'Şəkil / Kart Başlığı';
+    lblUrl.textContent = 'Tıklanma Keçidi (İstəyə bağlı)';
+    lblDesc.textContent = 'Mətn / Təsvir / Qiymət';
+    lblImage.textContent = 'Şəkil URL-i (Thumbnail və ya Afişa)';
     fGroupDesc.style.display = 'block';
     fGroupImage.style.display = 'block';
     fGroupGrid.style.display = 'block';
+  } else if (type === 'audio') {
+    lblTitle.textContent = 'Audio / Mahnı Başlığı';
+    lblUrl.textContent = 'Spotify / Apple Music / Audio Linki';
+    lblDesc.textContent = 'Mahnı və ya ifaçı haqqında qeyd';
+    fGroupDesc.style.display = 'block';
     document.getElementById('moduleUrl').required = true;
-  } else if (type === 'text') {
-    lblTitle.textContent = 'Bölmə Başlığı (İstəyə bağlı)';
-    lblDesc.textContent = 'Mətn Məzmunu / Paraqraf';
+  } else if (type === 'video' || type === 'embed') {
+    lblTitle.textContent = 'Video Başlığı';
+    lblUrl.textContent = 'YouTube və ya Vimeo Linki';
+    document.getElementById('moduleUrl').required = true;
+  } else if (type === 'resume') {
+    lblTitle.textContent = 'Vəzifə (Məs: Senior UI/UX Dizayner)';
+    lblDesc.textContent = 'Təcrübə, layihələr və görülən işlər';
     fGroupUrl.style.display = 'none';
     fGroupDesc.style.display = 'block';
-  } else if (type === 'banner') {
-    lblTitle.textContent = 'Afişa Üzərində Yazı / Başlıq (İstəyə bağlı)';
-    lblUrl.textContent = 'Tıklanma Keçidi (İstəyə bağlı)';
-    lblImage.textContent = 'Banner Şəkil URL-i';
+    if (fGroupExtraCompany) fGroupExtraCompany.style.display = 'block';
+    if (fGroupExtraPeriod) fGroupExtraPeriod.style.display = 'block';
+  } else if (type === 'instagram') {
+    lblTitle.textContent = 'Instagram İstifadəçi Adı (@ olmadan)';
+    lblUrl.textContent = 'Instagram Profil Linki';
+    lblImage.textContent = 'Nümunə Post Şəkli URL-i';
     fGroupImage.style.display = 'block';
-  } else if (type === 'embed') {
-    lblTitle.textContent = 'Media Başlığı (İstəyə bağlı)';
-    lblUrl.textContent = 'YouTube və ya Spotify Linki';
-    document.getElementById('moduleUrl').required = true;
-  } else if (type === 'divider') {
-    lblTitle.textContent = 'Ayırıcı Üzərində Yazı (Boş saxlasanız təmiz xətt olar)';
+  } else if (type === 'text') {
+    lblTitle.textContent = 'Bölmə Başlığı (İstəyə bağlı)';
+    lblDesc.textContent = 'Mətn / Hekayəniz / Paraqraf';
     fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+  } else if (type === 'sticky_note') {
+    lblTitle.textContent = 'Qeyd Başlığı (Məs: Rezervasiyalar açıqdır!)';
+    lblDesc.textContent = 'Qeyd mətni və ya vacib elan';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+    if (fGroupExtraColor) fGroupExtraColor.style.display = 'block';
+  } else if (type === 'timeline') {
+    lblTitle.textContent = 'Yol Xəritəsi / Tarixçə Başlığı';
+    lblDesc.textContent = 'Mərhələlər (Hər sətrə bir addım yazın)';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+  } else if (type === 'quote') {
+    lblTitle.textContent = 'Sitat Mətni';
+    fGroupUrl.style.display = 'none';
+    if (fGroupExtraAuthor) fGroupExtraAuthor.style.display = 'block';
+    if (fGroupExtraRole) fGroupExtraRole.style.display = 'block';
+  } else if (type === 'marquee') {
+    lblTitle.textContent = 'Canlı Hərəkət Edən Elan Mətni';
+    lblDesc.textContent = 'İkinci Elan Mətni (Alternativ)';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+  } else if (type === 'form') {
+    lblTitle.textContent = 'Form Başlığı (Məs: İş sorğusu formu)';
+    lblDesc.textContent = 'Açıqlama və ya təlimat mətni';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+    if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'block';
+  } else if (type === 'collect_emails') {
+    lblTitle.textContent = 'Bülleten Başlığı (Məs: Həftəlik yeniliklərə abunə ol)';
+    lblDesc.textContent = 'Açıqlama mətni';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+    if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'block';
+  } else if (type === 'donate') {
+    lblTitle.textContent = 'İanə Başlığı (Məs: Yaradıcılığıma dəstək ol)';
+    lblUrl.textContent = 'Buy Me a Coffee və ya Dəstək Linki';
+    lblDesc.textContent = 'Açıqlama mətni';
+    fGroupDesc.style.display = 'block';
+    document.getElementById('moduleUrl').required = true;
+  } else if (type === 'follow') {
+    lblTitle.textContent = 'Bizi İzləyin Başlığı';
+    lblUrl.textContent = 'Əsas Sosial Şəbəkə Linki';
+  } else if (type === 'booking') {
+    lblTitle.textContent = 'Görüş / Rezervasiya Başlığı';
+    lblUrl.textContent = 'Calendly və ya Təqvim Keçidi (URL)';
+    lblDesc.textContent = 'Görüş müddəti və qaydaları';
+    fGroupDesc.style.display = 'block';
+    document.getElementById('moduleUrl').required = true;
+  } else if (type === 'countdown') {
+    lblTitle.textContent = 'Geri Sayım Başlığı (Məs: Yeni Kursun Başlanması)';
+    lblUrl.textContent = 'Qeydiyyat / İştirak Keçidi (İstəyə bağlı)';
+    if (fGroupExtraDate) fGroupExtraDate.style.display = 'block';
+    if (fGroupExtraBtnText) fGroupExtraBtnText.style.display = 'block';
+  } else if (type === 'faq') {
+    lblTitle.textContent = 'FAQ Başlığı (Məs: Ən çox verilən suallar)';
+    lblDesc.textContent = 'Açıqlama və ya sual-cavab mətni';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+  } else if (type === 'testimonials') {
+    lblTitle.textContent = 'Müştəri Rəyi (Sitat)';
+    lblDesc.textContent = 'Əlavə təfərrüat və ya layihə haqqında';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+    if (fGroupExtraAuthor) fGroupExtraAuthor.style.display = 'block';
+    if (fGroupExtraRole) fGroupExtraRole.style.display = 'block';
+  } else if (type === 'heading' || type === 'divider') {
+    lblTitle.textContent = 'Bölmə Başlığı (Boş saxlasanız təmiz ayırıcı xətt olar)';
+    lblDesc.textContent = 'Alt başlıq və ya izahat (İstəyə bağlı)';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
+  } else if (type === 'folder') {
+    lblTitle.textContent = 'Qovluq Başlığı (Məs: Bütün Sosial Şəbəkələr)';
+    lblUrl.textContent = 'Əsas keçid linki (İstəyə bağlı)';
+    lblDesc.textContent = 'Qovluq daxili açıqlama və ya keçidlər';
+    fGroupDesc.style.display = 'block';
+  } else if (type === 'tabs') {
+    lblTitle.textContent = 'Əsas Tab Başlığı (Məs: Məhsullar)';
+    lblDesc.textContent = 'Digər tablar (vergüllə: Kurslar, Kitablar, Blog)';
+    fGroupUrl.style.display = 'none';
+    fGroupDesc.style.display = 'block';
   }
 }
 
@@ -772,7 +1299,7 @@ moduleTypeSelect.addEventListener('change', () => {
   updateModalFieldsForType(moduleTypeSelect.value);
 });
 
-window.openCreateModal = (type = 'link', isGrid = false) => {
+window.openCreateModal = (type = 'url', isGrid = false) => {
   document.getElementById('modalHeading').textContent = 'Yeni Modul Əlavə Et';
   document.getElementById('editModuleId').value = '';
   moduleTypeSelect.value = type;
@@ -782,6 +1309,16 @@ window.openCreateModal = (type = 'link', isGrid = false) => {
   document.getElementById('moduleImage').value = '';
   document.getElementById('moduleIcon').value = '🔗';
   document.getElementById('moduleGridCheck').checked = isGrid;
+
+  // Clear extra inputs
+  if (document.getElementById('moduleExtraCode')) document.getElementById('moduleExtraCode').value = '';
+  if (document.getElementById('moduleExtraDate')) document.getElementById('moduleExtraDate').value = '';
+  if (document.getElementById('moduleExtraCompany')) document.getElementById('moduleExtraCompany').value = '';
+  if (document.getElementById('moduleExtraPeriod')) document.getElementById('moduleExtraPeriod').value = '';
+  if (document.getElementById('moduleExtraAuthor')) document.getElementById('moduleExtraAuthor').value = '';
+  if (document.getElementById('moduleExtraRole')) document.getElementById('moduleExtraRole').value = '';
+  if (document.getElementById('moduleExtraBtnText')) document.getElementById('moduleExtraBtnText').value = '';
+  if (document.getElementById('moduleExtraColor')) document.getElementById('moduleExtraColor').value = '#fef08a';
 
   updateModalFieldsForType(type);
   modal.style.display = 'flex';
@@ -793,7 +1330,7 @@ window.editModule = (id) => {
   document.getElementById('modalHeading').textContent = 'Modulu Redaktə Et';
   document.getElementById('editModuleId').value = mod.id;
   
-  const type = mod.type || 'link';
+  const type = mod.type || 'url';
   moduleTypeSelect.value = type;
   document.getElementById('moduleTitle').value = mod.title || '';
   document.getElementById('moduleUrl').value = mod.url || '';
@@ -801,6 +1338,22 @@ window.editModule = (id) => {
   document.getElementById('moduleImage').value = mod.image_url || mod.thumbnail || '';
   document.getElementById('moduleIcon').value = mod.icon || '🔗';
   document.getElementById('moduleGridCheck').checked = (mod.grid_size === 2 || mod.layout === 'THUMBNAIL_GRID_2');
+
+  // Populate extra inputs
+  let extra = {};
+  try {
+    extra = typeof mod.extra_data === 'string' ? JSON.parse(mod.extra_data || '{}') : (mod.extra_data || {});
+  } catch {
+    extra = {};
+  }
+  if (document.getElementById('moduleExtraCode')) document.getElementById('moduleExtraCode').value = extra.code || '';
+  if (document.getElementById('moduleExtraDate')) document.getElementById('moduleExtraDate').value = extra.target_date || '';
+  if (document.getElementById('moduleExtraCompany')) document.getElementById('moduleExtraCompany').value = extra.company || '';
+  if (document.getElementById('moduleExtraPeriod')) document.getElementById('moduleExtraPeriod').value = extra.period || '';
+  if (document.getElementById('moduleExtraAuthor')) document.getElementById('moduleExtraAuthor').value = extra.author || '';
+  if (document.getElementById('moduleExtraRole')) document.getElementById('moduleExtraRole').value = extra.role || '';
+  if (document.getElementById('moduleExtraBtnText')) document.getElementById('moduleExtraBtnText').value = extra.btn_text || '';
+  if (document.getElementById('moduleExtraColor')) document.getElementById('moduleExtraColor').value = extra.bg_color || '#fef08a';
 
   updateModalFieldsForType(type);
   modal.style.display = 'flex';
@@ -818,6 +1371,17 @@ moduleForm.addEventListener('submit', async (e) => {
   const type = moduleTypeSelect.value;
   const isGrid = document.getElementById('moduleGridCheck').checked;
 
+  const extraData = {
+    code: document.getElementById('moduleExtraCode') ? document.getElementById('moduleExtraCode').value.trim() : '',
+    target_date: document.getElementById('moduleExtraDate') ? document.getElementById('moduleExtraDate').value.trim() : '',
+    company: document.getElementById('moduleExtraCompany') ? document.getElementById('moduleExtraCompany').value.trim() : '',
+    period: document.getElementById('moduleExtraPeriod') ? document.getElementById('moduleExtraPeriod').value.trim() : '',
+    author: document.getElementById('moduleExtraAuthor') ? document.getElementById('moduleExtraAuthor').value.trim() : '',
+    role: document.getElementById('moduleExtraRole') ? document.getElementById('moduleExtraRole').value.trim() : '',
+    btn_text: document.getElementById('moduleExtraBtnText') ? document.getElementById('moduleExtraBtnText').value.trim() : '',
+    bg_color: document.getElementById('moduleExtraColor') ? document.getElementById('moduleExtraColor').value.trim() : '#fef08a'
+  };
+
   const payload = {
     type,
     title: document.getElementById('moduleTitle').value.trim(),
@@ -827,7 +1391,8 @@ moduleForm.addEventListener('submit', async (e) => {
     thumbnail: document.getElementById('moduleImage').value.trim(),
     icon: document.getElementById('moduleIcon').value.trim() || '🔗',
     layout: isGrid ? 'THUMBNAIL_GRID_2' : 'BUTTON',
-    grid_size: isGrid ? 2 : 1
+    grid_size: isGrid ? 2 : 1,
+    extra_data: JSON.stringify(extraData)
   };
 
   const isEdit = Boolean(id);

@@ -303,6 +303,28 @@ body {
 /* ==========================================================================
    Quick Module Adder Grid
    ========================================================================== */
+.btn-filter-mod {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-filter-mod:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+.btn-filter-mod.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
 .module-quick-adder {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
@@ -497,6 +519,28 @@ body {
 .mod-badge.badge-embed { background: #fef2f2; color: #e11d48; }
 .mod-badge.badge-divider { background: #f1f5f9; color: #475569; }
 .mod-badge.badge-grid { background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; }
+.mod-badge.badge-discount { background: #fef3c7; color: #b45309; }
+.mod-badge.badge-email { background: #e0f2fe; color: #0369a1; }
+.mod-badge.badge-file { background: #dcfce7; color: #15803d; }
+.mod-badge.badge-audio { background: #fdf4ff; color: #a21caf; }
+.mod-badge.badge-video { background: #ffe4e6; color: #be123c; }
+.mod-badge.badge-resume { background: #e0e7ff; color: #3730a3; }
+.mod-badge.badge-instagram { background: #fce7f3; color: #be185d; }
+.mod-badge.badge-sticky { background: #fef9c3; color: #854d0e; }
+.mod-badge.badge-timeline { background: #ede9fe; color: #5b21b6; }
+.mod-badge.badge-quote { background: #f1f5f9; color: #334155; }
+.mod-badge.badge-marquee { background: #fef2f2; color: #991b1b; }
+.mod-badge.badge-form { background: #f0fdf4; color: #166534; }
+.mod-badge.badge-capture { background: #ecfeff; color: #0e7490; }
+.mod-badge.badge-donate { background: #fff7ed; color: #c2410c; }
+.mod-badge.badge-follow { background: #e0f2fe; color: #0284c7; }
+.mod-badge.badge-booking { background: #fae8ff; color: #86198f; }
+.mod-badge.badge-countdown { background: #ffedd5; color: #9a3412; }
+.mod-badge.badge-faq { background: #f0fdfa; color: #0f766e; }
+.mod-badge.badge-testimonial { background: #fef3c7; color: #92400e; }
+.mod-badge.badge-heading { background: #f1f5f9; color: #475569; }
+.mod-badge.badge-folder { background: #e2e8f0; color: #1e293b; }
+.mod-badge.badge-tabs { background: #ede9fe; color: #4338ca; }
 
 .dash-link-url {
   font-size: 13px;
