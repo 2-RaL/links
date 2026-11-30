@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFileSync, readdirSync } from 'node:fs';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,21 +13,21 @@ const mime = {
   '.ttf': 'font/ttf'
 };
 const files = new Map();
-async function loadDirectory(directory, prefix) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
+function loadDirectory(directory, prefix) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const route = prefix + entry.name;
     const location = new URL(encodeURIComponent(entry.name), directory);
     if (entry.isDirectory()) {
-      await loadDirectory(new URL(location.href + '/'), route + '/');
+      loadDirectory(new URL(location.href + '/'), route + '/');
     } else if (entry.isFile()) {
-      const data = await readFile(fileURLToPath(location));
+      const data = readFileSync(fileURLToPath(location));
       const type = data.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
         ? 'image/png' : mime[extname(entry.name)] || 'application/octet-stream';
       files.set(route, { data, type });
     }
   }
 }
-await loadDirectory(publicRoot, '/');
+loadDirectory(publicRoot, '/');
 files.set('/', files.get('/index.html'));
 files.set('/api/health', { type: 'application/json', data: Buffer.from('{"status":"ok"}') });
 
