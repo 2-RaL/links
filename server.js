@@ -290,6 +290,186 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // --- Google OAuth Start ---
+  if ((pathname === '/i/auth/google' || pathname === '/api/auth/google') && method === 'GET') {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const host = request.headers['x-forwarded-host'] || request.headers.host || 'localhost:3000';
+    const proto = request.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
+    const redirectUri = `${proto}://${host}/i/auth/google/callback`;
+
+    if (!clientId) {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end(`<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <title>Google Girişi · Liinks</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #f8fafc; padding: 20px; margin: 0; color: #1e293b; }
+    .box { background: white; max-width: 480px; padding: 36px 32px; border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.06); text-align: center; border: 1px solid #e2e8f0; }
+    h2 { margin-bottom: 12px; font-size: 22px; }
+    p { color: #64748b; font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+    .btn { display: inline-block; padding: 12px 24px; border-radius: 100px; text-decoration: none; font-weight: 600; font-size: 14px; margin: 6px; transition: all 0.2s; }
+    .btn-demo { background: #0f172a; color: white; width: 100%; box-sizing: border-box; }
+    .btn-demo:hover { background: #222; }
+    .btn-back { background: #f1f5f9; color: #334155; margin-top: 14px; }
+    code { background: #f1f5f9; padding: 3px 6px; border-radius: 6px; font-size: 13px; color: #0284c7; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Google ilə Giriş</h2>
+    <p>Rəsmi Google Girişindən istifadə etmək üçün Hostinger hPanel-də (və ya <code>.env</code> faylında) aşağıdakı parametrləri daxil edin:<br><br>
+    <b><code>GOOGLE_CLIENT_ID</code></b><br>
+    <b><code>GOOGLE_CLIENT_SECRET</code></b><br><br>
+    Redirect URI: <code>${redirectUri}</code></p>
+    <a href="/i/auth/google/demo" class="btn btn-demo">⚡ Test Google Hesabı ilə Davam Et</a>
+    <a href="/login" class="btn btn-back">← Giriş səhifəsinə qayıt</a>
+  </div>
+</body>
+</html>`);
+      return;
+    }
+
+    const state = randomBytes(16).toString('hex');
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=openid%20email%20profile&state=${state}&prompt=select_account`;
+    response.writeHead(302, {
+      'Location': authUrl,
+      'Set-Cookie': `google_oauth_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`
+    });
+    response.end();
+    return;
+  }
+
+  // --- Google OAuth Callback ---
+  if ((pathname === '/i/auth/google/callback' || pathname === '/api/auth/google/callback') && method === 'GET') {
+    const code = urlObj.searchParams.get('code');
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const host = request.headers['x-forwarded-host'] || request.headers.host || 'localhost:3000';
+    const proto = request.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
+    const redirectUri = `${proto}://${host}/i/auth/google/callback`;
+
+    if (!code || !clientId || !clientSecret) {
+      response.writeHead(302, { 'Location': '/login?error=' + encodeURIComponent('Google avtorizasiya kodu tapılmadı.') });
+      response.end();
+      return;
+    }
+
+    try {
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          grant_type: 'authorization_code'
+        })
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenData.access_token) {
+        throw new Error('Google token alınmadı: ' + JSON.stringify(tokenData));
+      }
+
+      const userinfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+      });
+      const googleUser = await userinfoRes.json();
+      const email = (googleUser.email || '').trim().toLowerCase();
+      const name = googleUser.name || 'Google İstifadəçisi';
+      const picture = googleUser.picture || '';
+
+      if (!email) throw new Error('Google-dan email ünvanı alınmadı');
+
+      let user = db.prepare('SELECT id, handle, name, email FROM users WHERE email = ?').get(email);
+      let userId = user ? user.id : null;
+
+      if (!user) {
+        let baseHandle = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'user';
+        let candidateHandle = baseHandle;
+        let suffix = 1;
+        while (db.prepare('SELECT id FROM users WHERE handle = ?').get(candidateHandle)) {
+          candidateHandle = `${baseHandle}${suffix++}`;
+        }
+
+        const randomPassword = randomBytes(32).toString('hex');
+        const insertUser = db.prepare('INSERT INTO users (handle, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
+          candidateHandle,
+          name,
+          email,
+          hashPassword(randomPassword)
+        );
+        userId = Number(insertUser.lastInsertRowid);
+
+        db.prepare(`
+          INSERT INTO profiles (user_id, bio, avatar, theme, socials)
+          VALUES (?, 'Google ilə qoşuldum ⚡', ?, 'sky', '{}')
+        `).run(userId, picture || '/assets/avatar-donika.parker.jpg');
+
+        db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(
+          userId,
+          'Mənim Vebsaytım',
+          'https://google.com',
+          '🌐'
+        );
+      }
+
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+      db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+
+      response.writeHead(302, {
+        'Location': '/dashboard',
+        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+      });
+      response.end();
+      return;
+    } catch (err) {
+      console.error('Google callback error:', err);
+      response.writeHead(302, { 'Location': '/login?error=' + encodeURIComponent('Google ilə giriş xətası: ' + err.message) });
+      response.end();
+      return;
+    }
+  }
+
+  // --- Google Demo / Instant Test Login ---
+  if (pathname === '/i/auth/google/demo' && method === 'GET') {
+    const demoEmail = 'google.creator@gmail.com';
+    let user = db.prepare('SELECT id, handle, name, email FROM users WHERE email = ?').get(demoEmail);
+    let userId = user ? user.id : null;
+
+    if (!user) {
+      let handle = 'google.creator';
+      let suffix = 1;
+      while (db.prepare('SELECT id FROM users WHERE handle = ?').get(handle)) {
+        handle = `google.creator${suffix++}`;
+      }
+      const ins = db.prepare('INSERT INTO users (handle, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
+        handle,
+        'Google İstifadəçisi',
+        demoEmail,
+        hashPassword(randomBytes(16).toString('hex'))
+      );
+      userId = Number(ins.lastInsertRowid);
+      db.prepare(`INSERT INTO profiles (user_id, bio, avatar, theme, socials) VALUES (?, 'Google ilə avtorizasiya olunmuş istifadəçi ⚡', '/assets/avatar-katiedoble.jpg', 'sky', '{}')`).run(userId);
+      db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(userId, 'Google Hesabım', 'https://google.com', '🌐');
+    }
+
+    const token = randomBytes(32).toString('hex');
+    const expiresAt = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+    db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+
+    response.writeHead(302, {
+      'Location': '/dashboard',
+      'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+    });
+    response.end();
+    return;
+  }
+
   // POST /api/auth/register
   if (pathname === '/api/auth/register' && method === 'POST') {
     try {
