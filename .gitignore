@@ -7,3 +7,5 @@ node_modules/
 *.sqlite-wal
 *.sqlite-shm
 data/
+*client_secret*.json
+google_client_secret.json

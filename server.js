@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { extname, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -8,6 +8,26 @@ import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const publicRoot = new URL('./public/', import.meta.url);
+
+// Google OAuth Credentials
+let GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+let GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+
+try {
+  const secretPath = resolve(__dirname, 'google_client_secret.json');
+  if (existsSync(secretPath)) {
+    const raw = JSON.parse(readFileSync(secretPath, 'utf-8'));
+    const cfg = raw.web || raw.installed || {};
+    GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID || cfg.client_id;
+    GOOGLE_CLIENT_SECRET = GOOGLE_CLIENT_SECRET || cfg.client_secret;
+  }
+} catch (err) {
+  console.warn('Google client secret file check error:', err.message);
+}
+
+if (!GOOGLE_CLIENT_ID) {
+  GOOGLE_CLIENT_ID = '586889226172-n9bdmb48kna3fbnmcb5fgibmdhqor79q.apps.googleusercontent.com';
+}
 
 // 1. Initialize SQLite Database
 const dataDir = process.env.DATA_DIR || resolve(__dirname, 'data');
@@ -291,6 +311,48 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
 </html>`;
 }
 
+async function signinGoogleUser(email, name, picture) {
+  if (!email) throw new Error('Google email tapılmadı.');
+  const cleanEmail = email.trim().toLowerCase();
+  let user = db.prepare('SELECT id, handle, name, email FROM users WHERE email = ?').get(cleanEmail);
+  let userId = user ? user.id : null;
+
+  if (!user) {
+    let baseHandle = cleanEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'user';
+    let candidateHandle = baseHandle;
+    let suffix = 1;
+    while (db.prepare('SELECT id FROM users WHERE handle = ?').get(candidateHandle)) {
+      candidateHandle = `${baseHandle}${suffix++}`;
+    }
+
+    const randomPassword = randomBytes(32).toString('hex');
+    const insertUser = db.prepare('INSERT INTO users (handle, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
+      candidateHandle,
+      name || 'İstifadəçi',
+      cleanEmail,
+      hashPassword(randomPassword)
+    );
+    userId = Number(insertUser.lastInsertRowid);
+
+    db.prepare(`
+      INSERT INTO profiles (user_id, bio, avatar, theme, socials)
+      VALUES (?, 'Google ilə daxil olmuş istifadəçi ⚡', ?, 'sky', '{}')
+    `).run(userId, picture || '/assets/avatar-donika.parker.jpg');
+
+    db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(
+      userId,
+      'Mənim Vebsaytım',
+      'https://google.com',
+      '🌐'
+    );
+  }
+
+  const token = randomBytes(32).toString('hex');
+  const expiresAt = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+  return token;
+}
+
 // 5. HTTP Server Request Handler
 const server = createServer(async (request, response) => {
   const urlObj = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
@@ -315,13 +377,13 @@ const server = createServer(async (request, response) => {
 
   // --- Google OAuth Start ---
   if ((pathname === '/i/auth/google' || pathname === '/api/auth/google') && method === 'GET') {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const from = urlObj.searchParams.get('from') || 'login';
     const host = request.headers['x-forwarded-host'] || request.headers.host || 'localhost:3000';
     const proto = request.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
-    const redirectUri = `${proto}://${host}/i/auth/google/callback`;
 
-    if (!clientId) {
+    let redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://links.wwa.az/${from === 'signup' ? 'signup' : 'login'}`;
+
+    if (!GOOGLE_CLIENT_SECRET) {
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       response.end(`<!doctype html>
 <html lang="az">
@@ -343,9 +405,8 @@ const server = createServer(async (request, response) => {
 <body>
   <div class="box">
     <h2>Google ilə Giriş</h2>
-    <p>Rəsmi Google Girişindən istifadə etmək üçün Hostinger hPanel-də (və ya <code>.env</code> faylında) aşağıdakı parametrləri daxil edin:<br><br>
-    <b><code>GOOGLE_CLIENT_ID</code></b><br>
-    <b><code>GOOGLE_CLIENT_SECRET</code></b><br><br>
+    <p>Google Client Secret faylını və ya <code>GOOGLE_CLIENT_SECRET</code> dəyişənini daxil edin.<br><br>
+    Client ID: <code>${GOOGLE_CLIENT_ID}</code><br>
     Redirect URI: <code>${redirectUri}</code></p>
     <a href="/i/auth/google/demo" class="btn btn-demo">⚡ Test Google Hesabı ilə Davam Et</a>
     <a href="/login" class="btn btn-back">← Giriş səhifəsinə qayıt</a>
@@ -356,7 +417,7 @@ const server = createServer(async (request, response) => {
     }
 
     const state = randomBytes(16).toString('hex');
-    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=openid%20email%20profile&state=${state}&prompt=select_account`;
+    const authUrl = `https://accounts.google.com/o/oauth2/auth?client_id=${encodeURIComponent(GOOGLE_CLIENT_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=openid%20email%20profile&state=${state}&prompt=select_account`;
     response.writeHead(302, {
       'Location': authUrl,
       'Set-Cookie': `google_oauth_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`
@@ -365,20 +426,13 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  // --- Google OAuth Callback ---
-  if ((pathname === '/i/auth/google/callback' || pathname === '/api/auth/google/callback') && method === 'GET') {
+  // --- Google OAuth Callback (handles /login?code=..., /signup?code=..., /i/auth/google/callback?code=...) ---
+  if ((['/login', '/signup', '/i/auth/google/callback', '/api/auth/google/callback'].includes(pathname)) && urlObj.searchParams.has('code') && method === 'GET') {
     const code = urlObj.searchParams.get('code');
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
     const host = request.headers['x-forwarded-host'] || request.headers.host || 'localhost:3000';
     const proto = request.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
-    const redirectUri = `${proto}://${host}/i/auth/google/callback`;
 
-    if (!code || !clientId || !clientSecret) {
-      response.writeHead(302, { 'Location': '/login?error=' + encodeURIComponent('Google avtorizasiya kodu tapılmadı.') });
-      response.end();
-      return;
-    }
+    let redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://links.wwa.az${pathname === '/signup' ? '/signup' : '/login'}`;
 
     try {
       const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
@@ -386,8 +440,8 @@ const server = createServer(async (request, response) => {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           code,
-          client_id: clientId,
-          client_secret: clientSecret,
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET,
           redirect_uri: redirectUri,
           grant_type: 'authorization_code'
         })
@@ -401,48 +455,7 @@ const server = createServer(async (request, response) => {
         headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
       });
       const googleUser = await userinfoRes.json();
-      const email = (googleUser.email || '').trim().toLowerCase();
-      const name = googleUser.name || 'Google İstifadəçisi';
-      const picture = googleUser.picture || '';
-
-      if (!email) throw new Error('Google-dan email ünvanı alınmadı');
-
-      let user = db.prepare('SELECT id, handle, name, email FROM users WHERE email = ?').get(email);
-      let userId = user ? user.id : null;
-
-      if (!user) {
-        let baseHandle = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'user';
-        let candidateHandle = baseHandle;
-        let suffix = 1;
-        while (db.prepare('SELECT id FROM users WHERE handle = ?').get(candidateHandle)) {
-          candidateHandle = `${baseHandle}${suffix++}`;
-        }
-
-        const randomPassword = randomBytes(32).toString('hex');
-        const insertUser = db.prepare('INSERT INTO users (handle, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
-          candidateHandle,
-          name,
-          email,
-          hashPassword(randomPassword)
-        );
-        userId = Number(insertUser.lastInsertRowid);
-
-        db.prepare(`
-          INSERT INTO profiles (user_id, bio, avatar, theme, socials)
-          VALUES (?, 'Google ilə qoşuldum ⚡', ?, 'sky', '{}')
-        `).run(userId, picture || '/assets/avatar-donika.parker.jpg');
-
-        db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(
-          userId,
-          'Mənim Vebsaytım',
-          'https://google.com',
-          '🌐'
-        );
-      }
-
-      const token = randomBytes(32).toString('hex');
-      const expiresAt = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
-      db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+      const token = await signinGoogleUser(googleUser.email, googleUser.name, googleUser.picture);
 
       response.writeHead(302, {
         'Location': '/dashboard',
@@ -452,10 +465,39 @@ const server = createServer(async (request, response) => {
       return;
     } catch (err) {
       console.error('Google callback error:', err);
-      response.writeHead(302, { 'Location': '/login?error=' + encodeURIComponent('Google ilə giriş xətası: ' + err.message) });
+      response.writeHead(302, {
+        'Location': '/login?error=' + encodeURIComponent('Google ilə daxil olarkən xəta: ' + err.message)
+      });
       response.end();
       return;
     }
+  }
+
+  // --- Google One-Tap / JWT Credential Login ---
+  if (pathname === '/api/auth/google/credential' && method === 'POST') {
+    try {
+      const { credential } = await readJsonBody(request);
+      if (!credential) {
+        json(response, 400, { error: 'Credential daxil edilməyib.' });
+        return;
+      }
+      const parts = credential.split('.');
+      if (parts.length !== 3) {
+        json(response, 400, { error: 'Yanlış JWT formatı.' });
+        return;
+      }
+      const payloadBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const googleUser = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf-8'));
+      const token = await signinGoogleUser(googleUser.email, googleUser.name, googleUser.picture);
+
+      json(response, 200, { success: true }, {
+        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+      });
+    } catch (err) {
+      console.error('Google credential login error:', err);
+      json(response, 500, { error: err.message });
+    }
+    return;
   }
 
   // --- Google Demo / Instant Test Login ---
