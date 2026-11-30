@@ -214,7 +214,7 @@ function getEmbedInfo(url) {
   return null;
 }
 
-function renderUserProfile(user, profile, userLinks, isOwner) {
+function renderUserProfile(user, profile, userLinks, isOwner, isPreview = false) {
   const displayName = escapeHtml(profile.name || user.name);
   const handle = escapeHtml(user.handle);
   const bio = escapeHtml(profile.bio || '');
@@ -229,6 +229,7 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
   const radiusClass = design.btnRadius ? `btn-radius-${escapeHtml(design.btnRadius)}` : 'btn-radius-rounded';
   const styleClass = design.btnStyle ? `btn-style-${escapeHtml(design.btnStyle)}` : 'btn-style-solid';
   const fontClass = design.fontFamily ? `font-${escapeHtml(design.fontFamily)}` : '';
+  const previewClass = isPreview ? 'is-preview-mode' : '';
 
   let customInlineStyles = '';
   if (design.bgType === 'color' && design.bgColor) {
@@ -402,11 +403,21 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
 
   const linksHtml = blocksHtml.join('');
 
-  const ownerToolbar = isOwner ? `
+  const ownerToolbar = (!isPreview && isOwner) ? `
     <div style="margin-bottom: 16px;">
       <a href="/dashboard" class="pill dark" style="font-size: 13px; padding: 8px 16px;">✏️ Profilini redaktə et</a>
     </div>
   ` : '';
+
+  const topBarHtml = isPreview ? '' : `
+    <header class="top-bar">
+      <a href="/" class="back-link">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Ana səhifə
+      </a>
+      <a href="/" class="logo-tag">liinks</a>
+    </header>
+  `;
 
   return `<!doctype html>
 <html lang="az">
@@ -414,18 +425,13 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${displayName} (@${handle}) · Liinks</title>
+  ${isPreview ? '<base target="_blank">' : ''}
   <link rel="stylesheet" href="/profile.css">
 </head>
-<body class="${theme} ${radiusClass} ${styleClass} ${fontClass}" ${customInlineStyles ? `style="${customInlineStyles}"` : ''}>
-  <header class="top-bar">
-    <a href="/" class="back-link">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      Ana səhifə
-    </a>
-    <a href="/" class="logo-tag">liinks</a>
-  </header>
+<body class="${theme} ${radiusClass} ${styleClass} ${fontClass} ${previewClass}" ${customInlineStyles ? `style="${customInlineStyles}"` : ''}>
+  ${topBarHtml}
 
-  <main class="profile-container">
+  <main class="profile-container ${isPreview ? 'preview-container' : ''}">
     ${ownerToolbar}
     <div class="avatar-wrapper">
       <img src="${avatar}" alt="${displayName}" class="avatar-img" onerror="this.src='/assets/avatar-donika.parker.jpg'">
@@ -444,7 +450,7 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
     </div>
 
     <div class="footer-banner">
-      <a href="/#claim" class="made-with-pill">
+      <a href="/#claim" class="made-with-pill" ${isPreview ? 'target="_blank"' : ''}>
         <span>⚡ Liinks ilə yaradılıb</span>
       </a>
     </div>
@@ -942,40 +948,51 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  // --- Static Files Serving ---
+  // --- Static Files & Dynamic Profile Serving ---
   if (['GET', 'HEAD'].includes(method)) {
+    // 1. Check if this is a dynamic user profile (/[handle])
+    const handleCandidate = pathname.replace(/^\/+/, '').split('/')[0].toLowerCase();
+    const isCoreFile = ['', 'index', 'dashboard', 'login', 'signup'].includes(handleCandidate) ||
+      pathname.startsWith('/assets/') || pathname.startsWith('/api/') ||
+      pathname.endsWith('.css') || pathname.endsWith('.js') || pathname.endsWith('.png') ||
+      pathname.endsWith('.jpg') || pathname.endsWith('.ttf') || pathname.endsWith('.svg');
+
+    if (!isCoreFile && handleCandidate && /^[a-z0-9._-]+$/.test(handleCandidate)) {
+      const targetUser = db.prepare('SELECT id, handle, name, email FROM users WHERE handle = ?').get(handleCandidate);
+      if (targetUser) {
+        const isPreview = urlObj.searchParams.get('preview') === '1';
+        const targetProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(targetUser.id) || {};
+        const targetLinks = db.prepare('SELECT * FROM links WHERE user_id = ? AND active = 1 ORDER BY position ASC, id ASC').all(targetUser.id);
+        const currentUser = getUserFromRequest(request);
+        const isOwner = !isPreview && currentUser && currentUser.id === targetUser.id;
+
+        const html = renderUserProfile(targetUser, targetProfile, targetLinks, isOwner, isPreview);
+        const buffer = Buffer.from(html, 'utf-8');
+        response.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': buffer.length,
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache',
+          'Expires': '0',
+          'X-Frame-Options': 'SAMEORIGIN'
+        });
+        response.end(method === 'HEAD' ? undefined : buffer);
+        return;
+      }
+    }
+
+    // 2. Static Files Serving
     const file = files.get(pathname);
     if (file) {
       response.writeHead(200, {
         'Content-Type': file.type,
         'Content-Length': file.data.length,
         'Cache-Control': 'no-cache',
-        'X-Content-Type-Options': 'nosniff'
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN'
       });
       response.end(method === 'HEAD' ? undefined : file.data);
       return;
-    }
-
-    // --- Dynamic User Profile Serving (/[handle]) ---
-    const handleCandidate = pathname.replace(/^\/+/, '').split('/')[0].toLowerCase();
-    if (handleCandidate && /^[a-z0-9._-]+$/.test(handleCandidate)) {
-      const targetUser = db.prepare('SELECT id, handle, name, email FROM users WHERE handle = ?').get(handleCandidate);
-      if (targetUser) {
-        const targetProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(targetUser.id) || {};
-        const targetLinks = db.prepare('SELECT * FROM links WHERE user_id = ? AND active = 1 ORDER BY position ASC, id ASC').all(targetUser.id);
-        const currentUser = getUserFromRequest(request);
-        const isOwner = currentUser && currentUser.id === targetUser.id;
-
-        const html = renderUserProfile(targetUser, targetProfile, targetLinks, isOwner);
-        const buffer = Buffer.from(html, 'utf-8');
-        response.writeHead(200, {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Content-Length': buffer.length,
-          'Cache-Control': 'no-cache'
-        });
-        response.end(method === 'HEAD' ? undefined : buffer);
-        return;
-      }
     }
 
     // 404 Not Found

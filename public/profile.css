@@ -738,4 +738,18 @@ body.font-display {
   font-family: 'Display', sans-serif;
 }
 
+/* Embedded Phone Preview Mode */
+body.is-preview-mode {
+  padding: 0;
+  margin: 0;
+}
+body.is-preview-mode .top-bar {
+  display: none !important;
+}
+body.is-preview-mode .profile-container {
+  padding-top: 24px;
+  min-height: 100vh;
+}
+
+
 
