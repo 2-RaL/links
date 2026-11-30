@@ -14,22 +14,57 @@
       <a href="/" class="sidebar-brand-logo" title="Liinks Ana Səhifə">⚡</a>
       
       <nav class="sidebar-nav">
-        <button type="button" class="sidebar-nav-btn active" data-pane="blocks" title="Səhifə blokları">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <!-- 1. Home -->
+        <button type="button" class="sidebar-nav-btn active" data-pane="home" title="Ana səhifə">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </button>
+        <!-- 2. Pages / Blocks -->
+        <button type="button" class="sidebar-nav-btn" data-pane="blocks" title="Səhifə blokları">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </button>
+        <!-- 3. Styles / Sparkles -->
         <button type="button" class="sidebar-nav-btn" data-pane="styles" title="Dizayn və üslub">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
         </button>
-        <button type="button" class="sidebar-nav-btn" data-pane="analytics" title="Statistika">
+        <!-- 4. Analytics -->
+        <button type="button" class="sidebar-nav-btn" data-pane="analytics" title="Statistika və analitika">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         </button>
-        <button type="button" class="sidebar-nav-btn" data-pane="socials" title="Sosial şəbəkələr">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <!-- 5. Megaphone / Marketing -->
+        <button type="button" class="sidebar-nav-btn" data-pane="marketing" title="Marketinq və bildirişlər">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+        </button>
+        <!-- 6. Chat / Messages -->
+        <button type="button" class="sidebar-nav-btn" data-pane="messages" title="Mesajlar və əlaqə">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        <!-- 7. Community / Audience -->
+        <button type="button" class="sidebar-nav-btn" data-pane="audience" title="Auditoriya və abunəçilər">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </button>
+        <!-- 8. Sliders / Settings -->
+        <button type="button" class="sidebar-nav-btn" data-pane="tune" title="Parametrlər">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </button>
+        <!-- 9. Link / Domain -->
+        <button type="button" class="sidebar-nav-btn" data-pane="domain" title="Xüsusi domen">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+        </button>
+        <!-- 10. Devices -->
+        <button type="button" class="sidebar-nav-btn" data-pane="devices" title="Cihazlar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        </button>
+        <!-- 11. Monetization / Card -->
+        <button type="button" class="sidebar-nav-btn" data-pane="monetize" title="Gəlir və Satışlar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
         </button>
       </nav>
     </div>
 
     <div class="sidebar-bottom">
+      <button type="button" class="sidebar-nav-btn" title="Ayarlar" style="margin-bottom:8px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
       <a id="sidebarUserAvatarLink" href="#" target="_blank" class="sidebar-user-avatar" title="Canlı profiliniz">
         <img id="headerUserAvatar" src="/assets/avatar-donika.parker.jpg" alt="" onerror="this.src='/assets/avatar-donika.parker.jpg'">
       </a>
@@ -277,11 +312,12 @@
       <!-- Search Styles & Undo / Redo Toolbar -->
       <div class="styles-top-toolbar">
         <div class="search-styles-bar">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" id="searchStylesInput" placeholder="Search styles..." oninput="filterStylesMenu(this.value)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </div>
         <button type="button" class="btn-undo-redo" title="Geri al" onclick="undoStyleChange()">↺</button>
         <button type="button" class="btn-undo-redo" title="İrəli al" onclick="redoStyleChange()">↻</button>
+        <button type="button" class="btn-undo-redo" title="Sıfırla" onclick="resetStylesToDefault()">🔄</button>
       </div>
 
       <form id="designForm">
@@ -307,10 +343,10 @@
         </details>
 
         <!-- Style Section 2: Block styles -->
-        <details class="studio-style-accordion" open>
+        <details class="studio-style-accordion">
           <summary class="style-accordion-header">
             <div class="style-acc-title">
-              <span class="style-acc-icon">🔲</span>
+              <span class="style-acc-icon">📋</span>
               <span>Block styles</span>
             </div>
             <span class="style-acc-chevron">›</span>
@@ -328,10 +364,10 @@
         </details>
 
         <!-- Style Section 3: Fonts -->
-        <details class="studio-style-accordion" open>
+        <details class="studio-style-accordion">
           <summary class="style-accordion-header">
             <div class="style-acc-title">
-              <span class="style-acc-icon">T</span>
+              <span class="style-acc-icon" style="font-weight:bold;font-size:16px;">T</span>
               <span>Fonts</span>
             </div>
             <span class="style-acc-chevron">›</span>
@@ -350,7 +386,7 @@
         </details>
 
         <!-- Style Section 4: Colors & Background -->
-        <details class="studio-style-accordion" open>
+        <details class="studio-style-accordion">
           <summary class="style-accordion-header">
             <div class="style-acc-title">
               <span class="style-acc-icon">💧</span>
@@ -409,11 +445,45 @@
           </div>
         </details>
 
-        <!-- Style Section 5: Themes -->
-        <details class="studio-style-accordion" open>
+        <!-- Style Section 5: Social & sharing -->
+        <details class="studio-style-accordion">
           <summary class="style-accordion-header">
             <div class="style-acc-title">
-              <span class="style-acc-icon">▦</span>
+              <span class="style-acc-icon">🔗</span>
+              <span>Social &amp; sharing</span>
+            </div>
+            <span class="style-acc-chevron">›</span>
+          </summary>
+          <div class="style-accordion-body">
+            <div class="style-subgroup">
+              <label class="style-field-label">Sosial İkon Mövqeyi</label>
+              <div class="style-options-grid-2">
+                <button type="button" class="style-pill-btn active">Üst hissədə</button>
+                <button type="button" class="style-pill-btn">Aşağı hissədə</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Style Section 6: All styles -->
+        <details class="studio-style-accordion">
+          <summary class="style-accordion-header">
+            <div class="style-acc-title">
+              <span class="style-acc-icon">✨</span>
+              <span>All styles</span>
+            </div>
+            <span class="style-acc-chevron">›</span>
+          </summary>
+          <div class="style-accordion-body">
+            <p style="font-size:12px;color:#64748b;line-height:1.5;">Bütün vizual parametrlər: kölgələr, animasiyalar, animasiyalı keçidlər və xüsusi CSS qaydaları.</p>
+          </div>
+        </details>
+
+        <!-- Style Section 7: Themes -->
+        <details class="studio-style-accordion">
+          <summary class="style-accordion-header">
+            <div class="style-acc-title">
+              <span class="style-acc-icon">🎛️</span>
               <span>Themes</span>
             </div>
             <span class="style-acc-chevron">›</span>
@@ -952,6 +1022,11 @@
   </div>
 
   <div id="toast" class="toast">Dəyişikliklər saxlanıldı!</div>
+
+  <!-- Floating Help & Support Chat Bubble (Liinks official) -->
+  <button type="button" class="studio-help-bubble" title="Dəstək və kömək" onclick="showToast('Liinks Studio Dəstək Mərkəzi aktivdir.')">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+  </button>
 
   <script src="dashboard.js"></script>
 </body>

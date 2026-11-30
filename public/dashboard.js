@@ -48,6 +48,24 @@ window.redoStyleChange = () => {
   }
 };
 
+window.resetStylesToDefault = () => {
+  const defaultState = {
+    theme: 'lavender',
+    bgMode: 'theme',
+    radius: 'pill',
+    style: 'solid',
+    font: 'default',
+    bgColor: '',
+    bgGradient: '',
+    bgImage: '',
+    textColor: '',
+    cardBg: ''
+  };
+  applyStyleState(defaultState);
+  pushHistoryState();
+  showToast('Üslublar ilkin vəziyyətə qaytarıldı.');
+};
+
 function applyStyleState(s) {
   if (!s) return;
   selectedTheme = s.theme;
@@ -606,6 +624,15 @@ function updateLivePreview() {
 </head>
 <body class="${theme} ${radiusClass} ${styleClass} ${fontClass} is-preview-mode" ${customInlineStyles ? `style="${customInlineStyles}"` : ''}>
   <main class="profile-container preview-container">
+    <div class="profile-top-actions">
+      <button type="button" class="action-circle-btn" title="İzlə">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+      </button>
+      <button type="button" class="action-circle-btn" title="Paylaş">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      </button>
+    </div>
+
     <div class="avatar-wrapper">
       <img src="${escapeHtml(avatar)}" alt="${displayName}" class="avatar-img" onerror="this.src='/assets/avatar-donika.parker.jpg'">
       <span class="verified-badge" title="Verified Creator">✓</span>
@@ -619,7 +646,12 @@ function updateLivePreview() {
     ${socialIcons.length ? `<div class="social-links">${socialIcons.join('')}</div>` : ''}
 
     <div class="links-list">
-      ${linksHtml || '<div style="padding: 24px; color: var(--text-muted); font-size: 14px; text-align:center;">Hələ heç bir modul əlavə edilməyib.</div>'}
+      ${linksHtml || `
+        <div class="link-card"><div class="link-card-content"><div><div class="link-title">Example Button 1</div></div></div><span class="link-arrow">→</span></div>
+        <div class="link-card"><div class="link-card-content"><div><div class="link-title">Example Button 2</div></div></div><span class="link-arrow">→</span></div>
+        <div class="link-card"><div class="link-card-content"><div><div class="link-title">Example Button 3</div></div></div><span class="link-arrow">→</span></div>
+        <div class="link-card"><div class="link-card-content"><div><div class="link-title">Example Button 4</div></div></div><span class="link-arrow">→</span></div>
+      `}
     </div>
 
     <div class="footer-banner">

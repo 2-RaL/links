@@ -93,13 +93,18 @@ body.studio-body {
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sidebar-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .sidebar-nav-btn {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 10px;
   background: transparent;
   border: none;
@@ -109,6 +114,7 @@ body.studio-body {
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
+  flex-shrink: 0;
 }
 
 .sidebar-nav-btn:hover {
@@ -1519,4 +1525,28 @@ details[open] > .style-accordion-header .style-acc-chevron {
   .studio-center-canvas {
     display: none;
   }
+}
+
+/* Floating Help & Support Bubble */
+.studio-help-bubble {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #000000;
+  color: #ffffff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  z-index: 100;
+  transition: transform 0.2s, background 0.2s;
+}
+.studio-help-bubble:hover {
+  transform: scale(1.08);
+  background: #1e293b;
 }
