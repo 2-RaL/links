@@ -77,6 +77,12 @@ db.exec(`
 
 try { db.exec("ALTER TABLE links ADD COLUMN layout TEXT DEFAULT 'BUTTON';"); } catch {}
 try { db.exec("ALTER TABLE links ADD COLUMN thumbnail TEXT DEFAULT '';"); } catch {}
+try { db.exec("ALTER TABLE links ADD COLUMN type TEXT DEFAULT 'link';"); } catch {}
+try { db.exec("ALTER TABLE links ADD COLUMN image_url TEXT DEFAULT '';"); } catch {}
+try { db.exec("ALTER TABLE links ADD COLUMN description TEXT DEFAULT '';"); } catch {}
+try { db.exec("ALTER TABLE links ADD COLUMN grid_size INTEGER DEFAULT 1;"); } catch {}
+try { db.exec("ALTER TABLE links ADD COLUMN extra_data TEXT DEFAULT '{}';"); } catch {}
+try { db.exec("ALTER TABLE profiles ADD COLUMN design TEXT DEFAULT '{}';"); } catch {}
 
 // 2. Auth & Crypto Helpers
 function hashPassword(password) {
@@ -193,13 +199,54 @@ for (const [route, file] of Array.from(files.entries())) {
   }
 }
 
-// 4. Dynamic HTML Profile Renderer
+// 4. Dynamic HTML Profile Renderer & Media Embeds
+function getEmbedInfo(url) {
+  if (!url) return null;
+  const clean = url.trim();
+  const yt = clean.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+  if (yt && yt[1]) {
+    return { type: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${yt[1]}` };
+  }
+  const sp = clean.match(/open\.spotify\.com\/(track|album|playlist|artist|episode|show)\/([a-zA-Z0-9]+)/);
+  if (sp && sp[1] && sp[2]) {
+    return { type: 'spotify', embedUrl: `https://open.spotify.com/embed/${sp[1]}/${sp[2]}` };
+  }
+  return null;
+}
+
 function renderUserProfile(user, profile, userLinks, isOwner) {
   const displayName = escapeHtml(profile.name || user.name);
   const handle = escapeHtml(user.handle);
   const bio = escapeHtml(profile.bio || '');
   const avatar = profile.avatar ? escapeHtml(profile.avatar) : 'assets/avatar-donika.parker.jpg';
   const theme = profile.theme ? `theme-${escapeHtml(profile.theme)}` : 'theme-lavender';
+
+  let design = {};
+  try {
+    design = JSON.parse(profile.design || '{}');
+  } catch {}
+
+  const radiusClass = design.btnRadius ? `btn-radius-${escapeHtml(design.btnRadius)}` : 'btn-radius-rounded';
+  const styleClass = design.btnStyle ? `btn-style-${escapeHtml(design.btnStyle)}` : 'btn-style-solid';
+  const fontClass = design.fontFamily ? `font-${escapeHtml(design.fontFamily)}` : '';
+
+  let customInlineStyles = '';
+  if (design.bgType === 'color' && design.bgColor) {
+    customInlineStyles += `background: ${escapeHtml(design.bgColor)} !important;`;
+  } else if (design.bgType === 'gradient' && design.bgGradient) {
+    customInlineStyles += `background: ${escapeHtml(design.bgGradient)} !important;`;
+  } else if (design.bgType === 'image' && design.bgImage) {
+    customInlineStyles += `background: url('${escapeHtml(design.bgImage)}') center/cover no-repeat fixed !important;`;
+  }
+  if (design.customTextColor) {
+    customInlineStyles += `--primary: ${escapeHtml(design.customTextColor)}; --text-muted: ${escapeHtml(design.customTextColor)}cc; color: ${escapeHtml(design.customTextColor)} !important;`;
+  }
+  if (design.customCardBg) {
+    customInlineStyles += `--card-bg: ${escapeHtml(design.customCardBg)};`;
+  }
+  if (design.customCardColor) {
+    customInlineStyles += `--card-color: ${escapeHtml(design.customCardColor)};`;
+  }
 
   let socials = {};
   try {
@@ -229,35 +276,131 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
     socialIcons.push(`<a href="mailto:${escapeHtml(socials.email)}" class="social-btn" title="Email"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></a>`);
   }
 
-  const regularLinks = userLinks.filter(l => (l.layout || 'BUTTON') !== 'THUMBNAIL_GRID_2');
-  const gridLinks = userLinks.filter(l => (l.layout || 'BUTTON') === 'THUMBNAIL_GRID_2');
+  // Active blocks rendering
+  const activeLinks = (userLinks || []).filter(l => l.active !== 0);
+  const blocksHtml = [];
+  let gridBuffer = [];
 
-  const gridHtml = gridLinks.length ? `
-    <div class="links-grid">
-      ${gridLinks.map(l => `
-        <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="grid-card">
-          <div class="grid-img-wrap">
-            <img src="${escapeHtml(l.thumbnail || '/assets/iiamj-post1.png')}" alt="${escapeHtml(l.title || 'Image Link')}" class="grid-img">
-          </div>
-          ${l.title ? `<div class="grid-card-caption">${escapeHtml(l.title)}</div>` : ''}
-        </a>
-      `).join('')}
-    </div>
-  ` : '';
-
-  const buttonsHtml = regularLinks.map(l => `
-    <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="link-card">
-      <div class="link-card-content">
-        <span class="link-icon">${escapeHtml(l.icon || '🔗')}</span>
-        <div>
-          <div class="link-title">${escapeHtml(l.title)}</div>
+  function flushGrid() {
+    if (gridBuffer.length) {
+      blocksHtml.push(`
+        <div class="modules-grid-2">
+          ${gridBuffer.map(l => {
+            const img = l.image_url || l.thumbnail || '/assets/iiamj-post1.png';
+            return `
+              <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="grid-card">
+                <div class="grid-img-wrap">
+                  <img src="${escapeHtml(img)}" alt="${escapeHtml(l.title || 'Image Link')}" class="grid-img">
+                </div>
+                ${l.title ? `<div class="grid-card-caption">${escapeHtml(l.title)}</div>` : ''}
+              </a>
+            `;
+          }).join('')}
         </div>
-      </div>
-      <span class="link-arrow">→</span>
-    </a>
-  `).join('');
+      `);
+      gridBuffer = [];
+    }
+  }
 
-  const linksHtml = gridHtml + buttonsHtml;
+  for (const l of activeLinks) {
+    const isGrid = (l.grid_size === 2 || l.layout === 'THUMBNAIL_GRID_2');
+    if (isGrid) {
+      gridBuffer.push(l);
+      continue;
+    }
+    flushGrid();
+
+    const type = l.type || 'link';
+
+    if (type === 'divider') {
+      blocksHtml.push(`
+        <div class="module-divider">
+          ${l.title ? `<span class="divider-text">${escapeHtml(l.title)}</span>` : '<hr class="divider-line">'}
+        </div>
+      `);
+    } else if (type === 'text') {
+      blocksHtml.push(`
+        <div class="module-text-block">
+          ${l.title ? `<h3 class="text-block-heading">${escapeHtml(l.title)}</h3>` : ''}
+          ${l.description ? `<div class="text-block-content">${escapeHtml(l.description)}</div>` : ''}
+        </div>
+      `);
+    } else if (type === 'banner') {
+      const bannerImg = l.image_url || l.thumbnail || '';
+      blocksHtml.push(`
+        <div class="module-image-banner">
+          ${l.url ? `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">` : ''}
+            ${bannerImg ? `<img src="${escapeHtml(bannerImg)}" alt="${escapeHtml(l.title || 'Banner')}" class="banner-img">` : ''}
+            ${l.title ? `<div class="banner-caption">${escapeHtml(l.title)}</div>` : ''}
+          ${l.url ? `</a>` : ''}
+        </div>
+      `);
+    } else if (type === 'embed') {
+      const embedInfo = getEmbedInfo(l.url);
+      if (embedInfo) {
+        if (embedInfo.type === 'youtube') {
+          blocksHtml.push(`
+            <div class="module-embed-block">
+              ${l.title ? `<div class="embed-title">${escapeHtml(l.title)}</div>` : ''}
+              <div class="embed-wrapper video-16-9">
+                <iframe src="${escapeHtml(embedInfo.embedUrl)}" title="${escapeHtml(l.title || 'Video')}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+              </div>
+            </div>
+          `);
+        } else if (embedInfo.type === 'spotify') {
+          blocksHtml.push(`
+            <div class="module-embed-block">
+              ${l.title ? `<div class="embed-title">${escapeHtml(l.title)}</div>` : ''}
+              <div class="embed-wrapper spotify-embed">
+                <iframe src="${escapeHtml(embedInfo.embedUrl)}" width="100%" height="152" frameborder="0" allowtransparency="true" allow="encrypted-media"></iframe>
+              </div>
+            </div>
+          `);
+        }
+      } else {
+        blocksHtml.push(`
+          <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="link-card">
+            <div class="link-card-content">
+              <span class="link-icon">🎬</span>
+              <div><div class="link-title">${escapeHtml(l.title || l.url)}</div></div>
+            </div>
+            <span class="link-arrow">→</span>
+          </a>
+        `);
+      }
+    } else if (type === 'card' || ((l.image_url || l.thumbnail) && l.description)) {
+      const thumb = l.image_url || l.thumbnail;
+      blocksHtml.push(`
+        <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="module-card-item">
+          ${thumb ? `
+            <div class="card-thumb-wrap">
+              <img src="${escapeHtml(thumb)}" alt="${escapeHtml(l.title)}" class="card-thumb-img">
+            </div>
+          ` : ''}
+          <div class="card-info">
+            <div class="card-title">${escapeHtml(l.title || 'Keçid')}</div>
+            ${l.description ? `<div class="card-desc">${escapeHtml(l.description)}</div>` : ''}
+          </div>
+          <span class="link-arrow">→</span>
+        </a>
+      `);
+    } else {
+      blocksHtml.push(`
+        <a href="${escapeHtml(l.url || '#')}" target="_blank" rel="noopener" class="link-card">
+          <div class="link-card-content">
+            <span class="link-icon">${escapeHtml(l.icon || '🔗')}</span>
+            <div>
+              <div class="link-title">${escapeHtml(l.title || 'Keçid')}</div>
+            </div>
+          </div>
+          <span class="link-arrow">→</span>
+        </a>
+      `);
+    }
+  }
+  flushGrid();
+
+  const linksHtml = blocksHtml.join('');
 
   const ownerToolbar = isOwner ? `
     <div style="margin-bottom: 16px;">
@@ -273,7 +416,7 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
   <title>${displayName} (@${handle}) · Liinks</title>
   <link rel="stylesheet" href="/profile.css">
 </head>
-<body class="${theme}">
+<body class="${theme} ${radiusClass} ${styleClass} ${fontClass}" ${customInlineStyles ? `style="${customInlineStyles}"` : ''}>
   <header class="top-bar">
     <a href="/" class="back-link">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
@@ -297,7 +440,7 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
     ${socialIcons.length ? `<div class="social-links">${socialIcons.join('')}</div>` : ''}
 
     <div class="links-list">
-      ${linksHtml || '<div style="padding: 24px; color: var(--text-muted); font-size: 15px;">Hələ heç bir link əlavə edilməyib.</div>'}
+      ${linksHtml || '<div style="padding: 24px; color: var(--text-muted); font-size: 15px;">Hələ heç bir modul əlavə edilməyib.</div>'}
     </div>
 
     <div class="footer-banner">
@@ -644,20 +787,28 @@ const server = createServer(async (request, response) => {
       return;
     }
     try {
-      const { name, bio, avatar, theme, socials } = await readJsonBody(request);
+      const { name, bio, avatar, theme, socials, design } = await readJsonBody(request);
       if (name && name.trim()) {
         db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name.trim(), user.id);
       }
       db.prepare(`
-        INSERT INTO profiles (user_id, bio, avatar, theme, socials)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO profiles (user_id, bio, avatar, theme, socials, design)
+        VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
           bio = excluded.bio,
           avatar = excluded.avatar,
           theme = excluded.theme,
           socials = excluded.socials,
+          design = excluded.design,
           updated_at = CURRENT_TIMESTAMP
-      `).run(user.id, bio || '', avatar || '', theme || 'lavender', JSON.stringify(socials || {}));
+      `).run(
+        user.id,
+        bio || '',
+        avatar || '',
+        theme || 'lavender',
+        typeof socials === 'string' ? socials : JSON.stringify(socials || {}),
+        typeof design === 'string' ? design : JSON.stringify(design || {})
+      );
 
       json(response, 200, { success: true });
     } catch (err) {
@@ -666,7 +817,7 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  // POST /api/user/links (Add Link)
+  // POST /api/user/links (Add Link or Module)
   if (pathname === '/api/user/links' && method === 'POST') {
     const user = getUserFromRequest(request);
     if (!user) {
@@ -674,19 +825,29 @@ const server = createServer(async (request, response) => {
       return;
     }
     try {
-      const { title, url, icon, layout, thumbnail } = await readJsonBody(request);
-      if (!url) {
+      const { type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data } = await readJsonBody(request);
+      const modType = type || 'link';
+      // url is only required for clickable items (link, card, embed, banner with click)
+      if (modType === 'link' && !url) {
         json(response, 400, { error: 'Keçid (URL) daxil edilməlidir.' });
         return;
       }
       const maxPos = db.prepare('SELECT MAX(position) as m FROM links WHERE user_id = ?').get(user.id)?.m ?? -1;
-      const res = db.prepare('INSERT INTO links (user_id, title, url, icon, layout, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      const res = db.prepare(`
+        INSERT INTO links (user_id, type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data, position)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
         user.id,
+        modType,
         (title || '').trim(),
-        url.trim(),
+        (url || '').trim(),
         icon || '🔗',
         layout || 'BUTTON',
         thumbnail || '',
+        image_url || '',
+        description || '',
+        grid_size ? parseInt(grid_size, 10) : 1,
+        typeof extra_data === 'string' ? extra_data : JSON.stringify(extra_data || {}),
         maxPos + 1
       );
       const newLink = db.prepare('SELECT * FROM links WHERE id = ?').get(res.lastInsertRowid);
@@ -697,7 +858,29 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  // PUT /api/user/links/:id (Update Link)
+  // POST /api/user/links/reorder (Reorder Links)
+  if (pathname === '/api/user/links/reorder' && method === 'POST') {
+    const user = getUserFromRequest(request);
+    if (!user) {
+      json(response, 401, { error: 'Giriş tələb olunur.' });
+      return;
+    }
+    try {
+      const { order } = await readJsonBody(request);
+      if (Array.isArray(order)) {
+        const stmt = db.prepare('UPDATE links SET position = ? WHERE id = ? AND user_id = ?');
+        order.forEach((id, idx) => {
+          stmt.run(idx, parseInt(id, 10), user.id);
+        });
+      }
+      json(response, 200, { success: true });
+    } catch (err) {
+      json(response, 500, { error: err.message });
+    }
+    return;
+  }
+
+  // PUT /api/user/links/:id (Update Link or Module)
   if (pathname.startsWith('/api/user/links/') && method === 'PUT') {
     const user = getUserFromRequest(request);
     if (!user) {
@@ -706,18 +889,38 @@ const server = createServer(async (request, response) => {
     }
     const linkId = parseInt(pathname.replace('/api/user/links/', ''), 10);
     try {
-      const { title, url, icon, active, position, layout, thumbnail } = await readJsonBody(request);
+      const { type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data, active, position } = await readJsonBody(request);
       db.prepare(`
         UPDATE links
-        SET title = COALESCE(?, title),
+        SET type = COALESCE(?, type),
+            title = COALESCE(?, title),
             url = COALESCE(?, url),
             icon = COALESCE(?, icon),
             layout = COALESCE(?, layout),
             thumbnail = COALESCE(?, thumbnail),
+            image_url = COALESCE(?, image_url),
+            description = COALESCE(?, description),
+            grid_size = COALESCE(?, grid_size),
+            extra_data = COALESCE(?, extra_data),
             active = COALESCE(?, active),
             position = COALESCE(?, position)
         WHERE id = ? AND user_id = ?
-      `).run(title, url, icon, layout, thumbnail, active !== undefined ? (active ? 1 : 0) : null, position, linkId, user.id);
+      `).run(
+        type !== undefined ? type : null,
+        title !== undefined ? title : null,
+        url !== undefined ? url : null,
+        icon !== undefined ? icon : null,
+        layout !== undefined ? layout : null,
+        thumbnail !== undefined ? thumbnail : null,
+        image_url !== undefined ? image_url : null,
+        description !== undefined ? description : null,
+        grid_size !== undefined ? grid_size : null,
+        extra_data !== undefined ? (typeof extra_data === 'string' ? extra_data : JSON.stringify(extra_data)) : null,
+        active !== undefined ? (active ? 1 : 0) : null,
+        position !== undefined ? position : null,
+        linkId,
+        user.id
+      );
 
       json(response, 200, { success: true });
     } catch (err) {

@@ -18,137 +18,342 @@
       </a>
     </div>
 
+    <!-- Navigation Tabs -->
+    <div class="dash-nav-tabs">
+      <button class="dash-tab active" data-tab="modules">
+        <span class="tab-icon">🧩</span> Modullar & Linklər
+      </button>
+      <button class="dash-tab" data-tab="design">
+        <span class="tab-icon">🎨</span> Dizayn & Arxa Plan
+      </button>
+      <button class="dash-tab" data-tab="profile">
+        <span class="tab-icon">👤</span> Profil & Sosial
+      </button>
+    </div>
+
     <div class="dash-actions">
-      <span id="userNameDisplay" style="font-size:14px;font-weight:600;margin-right:8px;color:#334155;"></span>
+      <span id="userNameDisplay" class="user-greeting"></span>
       <button id="logoutBtn" class="btn-secondary">Çıxış</button>
     </div>
   </header>
 
-  <!-- Main Content -->
+  <!-- Main Content Layout -->
   <main class="dash-main">
-    <!-- Left Column: Settings & Link Manager -->
+    <!-- Left Column: Settings Panes -->
     <div class="editor-pane">
-      <!-- Links Card -->
-      <div class="editor-card">
-        <h2 class="card-title">Linkləriniz</h2>
-        <p class="card-desc">Səhifənizdə görünəcək düymələri və keçidləri idarə edin.</p>
+      
+      <!-- TAB 1: MODULES & LINKS -->
+      <section id="tab-modules" class="tab-content active">
+        <div class="editor-card">
+          <div class="card-header-bar">
+            <div>
+              <h2 class="card-title">Səhifə Modulları</h2>
+              <p class="card-desc">İstədiyiniz modulları əlavə edin, sırasını dəyişin və səhifənizi qurun.</p>
+            </div>
+          </div>
 
-        <button id="openAddModalBtn" class="add-link-btn">
-          <span style="font-size:20px">+</span> Yeni link əlavə et
-        </button>
+          <!-- Quick Module Adder Grid -->
+          <div class="module-quick-adder">
+            <button type="button" class="quick-mod-btn" onclick="openCreateModal('link')">
+              <span class="quick-mod-icon">🔘</span>
+              <span class="quick-mod-label">+ Keçid (Link)</span>
+            </button>
+            <button type="button" class="quick-mod-btn" onclick="openCreateModal('card')">
+              <span class="quick-mod-icon">🖼️</span>
+              <span class="quick-mod-label">+ Şəkilli Kart</span>
+            </button>
+            <button type="button" class="quick-mod-btn" onclick="openCreateModal('text')">
+              <span class="quick-mod-icon">✍️</span>
+              <span class="quick-mod-label">+ Mətn / Başlıq</span>
+            </button>
+            <button type="button" class="quick-mod-btn" onclick="openCreateModal('banner')">
+              <span class="quick-mod-icon">📸</span>
+              <span class="quick-mod-label">+ Şəkil / Banner</span>
+            </button>
+            <button type="button" class="quick-mod-btn" onclick="openCreateModal('embed')">
+              <span class="quick-mod-icon">🎬</span>
+              <span class="quick-mod-label">+ Media / Video</span>
+            </button>
+            <button type="button" class="quick-mod-btn" onclick="openCreateModal('divider')">
+              <span class="quick-mod-icon">➖</span>
+              <span class="quick-mod-label">+ Ayırıcı Xətt</span>
+            </button>
+          </div>
 
-        <div id="linksList" class="link-items">
-          <!-- Dynamic Links rendered here -->
+          <!-- Reorderable List of Modules -->
+          <div id="linksList" class="link-items">
+            <!-- Dynamic Modules rendered here -->
+          </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Profile Settings Card -->
-      <div class="editor-card">
-        <h2 class="card-title">Profil və Görünüş</h2>
-        <p class="card-desc">Adınızı, haqqınızda məlumatı və səhifənizin mövzusunu seçin.</p>
+      <!-- TAB 2: DESIGN & BACKGROUND -->
+      <section id="tab-design" class="tab-content">
+        <div class="editor-card">
+          <h2 class="card-title">Səhifənin Dizaynı & Arxa Plan</h2>
+          <p class="card-desc">Mövzu, fərdi arxa plan rəngi, fon şəkli, düymə forması və şriftləri seçin.</p>
 
-        <form id="profileForm">
-          <div class="form-grid">
+          <form id="designForm">
+            <!-- Background Type Selector -->
             <div class="form-group">
-              <label for="profName">Ad və ya Başlıq</label>
-              <input type="text" id="profName" class="form-control" placeholder="Adınız">
+              <label class="form-label-bold">Arxa Plan Rejimi</label>
+              <div class="bg-mode-tabs">
+                <button type="button" class="bg-mode-btn active" data-bgmode="theme">🎨 Hazır Mövzular</button>
+                <button type="button" class="bg-mode-btn" data-bgmode="color">🖌️ Tək Rəng</button>
+                <button type="button" class="bg-mode-btn" data-bgmode="gradient">🌈 Qradiyent</button>
+                <button type="button" class="bg-mode-btn" data-bgmode="image">🖼️ Fon Şəkli</button>
+              </div>
             </div>
 
+            <!-- Panel 1: Presets Themes -->
+            <div id="bgPanelTheme" class="bg-subpanel">
+              <label class="sub-label">Hazır Rəng Mövzuları</label>
+              <div id="themeOptions" class="theme-options">
+                <div class="theme-pill active" data-theme="lavender">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#f3edfc,#7c3aed)"></div>
+                  Lavender
+                </div>
+                <div class="theme-pill" data-theme="sky">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#eaf4fc,#0284c7)"></div>
+                  Sky Blue
+                </div>
+                <div class="theme-pill" data-theme="rose">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fdf0f2,#e11d48)"></div>
+                  Dusty Rose
+                </div>
+                <div class="theme-pill" data-theme="emerald">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#ecfdf5,#059669)"></div>
+                  Emerald
+                </div>
+                <div class="theme-pill" data-theme="sunset">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fff7ed,#ea580c)"></div>
+                  Sunset
+                </div>
+                <div class="theme-pill" data-theme="dark">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#0f172a,#1e293b)"></div>
+                  Dark Onyx
+                </div>
+                <div class="theme-pill" data-theme="minimal">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fafafa,#e5e5e5)"></div>
+                  Minimal
+                </div>
+                <div class="theme-pill" data-theme="stone">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#CFC8BE,#1C1B19)"></div>
+                  Warm Stone
+                </div>
+                <div class="theme-pill" data-theme="retro">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fef3c7,#b45309)"></div>
+                  Retro Gold
+                </div>
+                <div class="theme-pill" data-theme="midnight">
+                  <div class="theme-preview-circle" style="background:linear-gradient(135deg,#18181b,#4c1d95)"></div>
+                  Neon Midnight
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 2: Custom Solid Color -->
+            <div id="bgPanelColor" class="bg-subpanel" style="display:none;">
+              <label class="sub-label">Fərdi Arxa Plan Rəngi</label>
+              <div class="color-picker-row">
+                <input type="color" id="customBgColor" value="#ffffff" class="color-input">
+                <input type="text" id="customBgColorText" value="#ffffff" class="form-control" style="max-width:140px;">
+                <div class="quick-colors">
+                  <span class="color-swatch" style="background:#ffffff" onclick="setSolidColor('#ffffff')"></span>
+                  <span class="color-swatch" style="background:#f8fafc" onclick="setSolidColor('#f8fafc')"></span>
+                  <span class="color-swatch" style="background:#0f172a" onclick="setSolidColor('#0f172a')"></span>
+                  <span class="color-swatch" style="background:#18181b" onclick="setSolidColor('#18181b')"></span>
+                  <span class="color-swatch" style="background:#fef2f2" onclick="setSolidColor('#fef2f2')"></span>
+                  <span class="color-swatch" style="background:#ecfdf5" onclick="setSolidColor('#ecfdf5')"></span>
+                  <span class="color-swatch" style="background:#fdf4ff" onclick="setSolidColor('#fdf4ff')"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel 3: Custom Gradient -->
+            <div id="bgPanelGradient" class="bg-subpanel" style="display:none;">
+              <label class="sub-label">Qradiyent Şablonu</label>
+              <div class="gradient-grid">
+                <div class="gradient-card" data-gradient="linear-gradient(135deg, #667eea 0%, #764ba2 100%)" style="background:linear-gradient(135deg, #667eea 0%, #764ba2 100%)"><span>Bənövşəyi Axın</span></div>
+                <div class="gradient-card" data-gradient="linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%)" style="background:linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)"><span style="color:#333">Şirin Çəhrayı</span></div>
+                <div class="gradient-card" data-gradient="linear-gradient(135deg, #0ba360 0%, #3cba92 100%)" style="background:linear-gradient(135deg, #0ba360 0%, #3cba92 100%)"><span>Zümrüd Yaşıl</span></div>
+                <div class="gradient-card" data-gradient="linear-gradient(135deg, #434343 0%, #000000 100%)" style="background:linear-gradient(135deg, #434343 0%, #000000 100%)"><span>Dərin Qara</span></div>
+                <div class="gradient-card" data-gradient="linear-gradient(135deg, #f6d365 0%, #fda085 100%)" style="background:linear-gradient(135deg, #f6d365 0%, #fda085 100%)"><span style="color:#333">Qürub Şəfəqi</span></div>
+                <div class="gradient-card" data-gradient="linear-gradient(135deg, #2e0854 0%, #180026 100%)" style="background:linear-gradient(135deg, #2e0854 0%, #180026 100%)"><span>Kainat Qaranlığı</span></div>
+              </div>
+              <div class="form-group" style="margin-top:14px;">
+                <label for="customGradientCode">Fərdi CSS Qradiyent Kodu</label>
+                <input type="text" id="customGradientCode" class="form-control" placeholder="linear-gradient(135deg, #...)">
+              </div>
+            </div>
+
+            <!-- Panel 4: Custom Background Image -->
+            <div id="bgPanelImage" class="bg-subpanel" style="display:none;">
+              <label class="sub-label">Fon Şəkli URL-i</label>
+              <input type="url" id="customBgImage" class="form-control" placeholder="https://images.unsplash.com/... və ya şəkil linki">
+              <p class="field-hint">Şəkil tam ekran və sabit olaraq arxa planda göstəriləcək.</p>
+            </div>
+
+            <hr class="section-divider">
+
+            <!-- Button Radius -->
             <div class="form-group">
-              <label for="profAvatar">Avatar Şəkil Linki (URL)</label>
-              <input type="text" id="profAvatar" class="form-control" placeholder="https://... və ya /assets/avatar-donika.parker.jpg">
-            </div>
-
-            <div class="form-group full">
-              <label for="profBio">Bio / Haqqınızda</label>
-              <textarea id="profBio" class="form-control" placeholder="Qısa məlumat, təsvir və ya şüarınız..."></textarea>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>Rəng Mövzusu (Theme)</label>
-            <div id="themeOptions" class="theme-options">
-              <div class="theme-pill active" data-theme="lavender">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#f3edfc,#7c3aed)"></div>
-                Lavender
-              </div>
-              <div class="theme-pill" data-theme="sky">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#eaf4fc,#0284c7)"></div>
-                Sky Blue
-              </div>
-              <div class="theme-pill" data-theme="rose">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fdf0f2,#e11d48)"></div>
-                Dusty Rose
-              </div>
-              <div class="theme-pill" data-theme="emerald">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#ecfdf5,#059669)"></div>
-                Emerald
-              </div>
-              <div class="theme-pill" data-theme="sunset">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fff7ed,#ea580c)"></div>
-                Sunset
-              </div>
-              <div class="theme-pill" data-theme="dark">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#0f172a,#1e293b)"></div>
-                Dark Onyx
-              </div>
-              <div class="theme-pill" data-theme="minimal">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fafafa,#e5e5e5)"></div>
-                Minimal
-              </div>
-              <div class="theme-pill" data-theme="stone">
-                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#CFC8BE,#1C1B19)"></div>
-                Warm Stone
+              <label class="form-label-bold">Düymə və Kartların Künc Forması</label>
+              <div class="option-pill-group">
+                <button type="button" class="opt-btn" data-radius="pill">
+                  <span class="preview-shape shape-pill"></span> Kapsul (Pill)
+                </button>
+                <button type="button" class="opt-btn active" data-radius="rounded">
+                  <span class="preview-shape shape-rounded"></span> Yumşaq (Rounded)
+                </button>
+                <button type="button" class="opt-btn" data-radius="square">
+                  <span class="preview-shape shape-square"></span> Düzbucaqlı (Square)
+                </button>
               </div>
             </div>
-          </div>
 
-          <div class="form-group" style="margin-top:24px;">
-            <label style="font-size:15px;margin-bottom:12px;">Sosial Şəbəkələr</label>
+            <!-- Button Style -->
+            <div class="form-group">
+              <label class="form-label-bold">Düymə Stili</label>
+              <div class="option-pill-group">
+                <button type="button" class="opt-btn active" data-style="solid">
+                  Dolğun (Solid)
+                </button>
+                <button type="button" class="opt-btn" data-style="outline">
+                  Haşiyəli (Outline)
+                </button>
+                <button type="button" class="opt-btn" data-style="shadow">
+                  Kölgəli (Shadow)
+                </button>
+              </div>
+            </div>
+
+            <!-- Font Selector -->
+            <div class="form-group">
+              <label class="form-label-bold">Şrift Üslubu (Typography)</label>
+              <div class="option-pill-group">
+                <button type="button" class="opt-btn active" data-font="default" style="font-family: sans-serif;">
+                  Sans-Serif (Müasir)
+                </button>
+                <button type="button" class="opt-btn" data-font="serif" style="font-family: Georgia, serif;">
+                  Serif (Klassik & Zərif)
+                </button>
+                <button type="button" class="opt-btn" data-font="display" style="font-family: 'Display', sans-serif; font-weight:700;">
+                  Display (Qalın)
+                </button>
+                <button type="button" class="opt-btn" data-font="mono" style="font-family: monospace;">
+                  Monospace (Kod)
+                </button>
+              </div>
+            </div>
+
+            <!-- Custom Colors Override -->
+            <div class="form-group">
+              <label class="form-label-bold">Mətn və Kart Rəngləri (İstəyə bağlı)</label>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="customTextColor">Mətn Rəngi</label>
+                  <div class="color-picker-row">
+                    <input type="color" id="customTextColor" value="#111827" class="color-input">
+                    <input type="text" id="customTextColorText" value="#111827" class="form-control">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="customCardBg">Kart Arxa Planı</label>
+                  <div class="color-picker-row">
+                    <input type="color" id="customCardBg" value="#ffffff" class="color-input">
+                    <input type="text" id="customCardBgText" value="#ffffff" class="form-control">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" id="saveDesignBtn" class="btn-primary" style="margin-top:16px;">
+              💾 Dizaynı yadda saxla
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: PROFILE SETTINGS -->
+      <section id="tab-profile" class="tab-content">
+        <div class="editor-card">
+          <h2 class="card-title">Profil Məlumatları</h2>
+          <p class="card-desc">Adınızı, profil şəklinizi, haqqınızda mətni və sosial şəbəkələrinizi təyin edin.</p>
+
+          <form id="profileForm">
             <div class="form-grid">
               <div class="form-group">
-                <label for="socInstagram">Instagram</label>
-                <input type="url" id="socInstagram" class="form-control" placeholder="https://instagram.com/...">
+                <label for="profName">Ad və ya Səhifə Başlığı</label>
+                <input type="text" id="profName" class="form-control" placeholder="Adınız və ya Brendiniz">
               </div>
+
               <div class="form-group">
-                <label for="socYoutube">YouTube</label>
-                <input type="url" id="socYoutube" class="form-control" placeholder="https://youtube.com/@...">
+                <label for="profAvatar">Avatar Şəkil Linki (URL)</label>
+                <input type="text" id="profAvatar" class="form-control" placeholder="https://... və ya /assets/avatar-donika.parker.jpg">
               </div>
-              <div class="form-group">
-                <label for="socTiktok">TikTok</label>
-                <input type="url" id="socTiktok" class="form-control" placeholder="https://tiktok.com/@...">
-              </div>
-              <div class="form-group">
-                <label for="socTwitter">X / Twitter</label>
-                <input type="url" id="socTwitter" class="form-control" placeholder="https://x.com/...">
-              </div>
-              <div class="form-group">
-                <label for="socLinkedin">LinkedIn</label>
-                <input type="url" id="socLinkedin" class="form-control" placeholder="https://linkedin.com/in/...">
-              </div>
-              <div class="form-group">
-                <label for="socWebsite">Şəxsi Vebsayt</label>
-                <input type="url" id="socWebsite" class="form-control" placeholder="https://yourwebsite.com">
-              </div>
+
               <div class="form-group full">
-                <label for="socEmail">Əlaqə E-poçtu</label>
-                <input type="email" id="socEmail" class="form-control" placeholder="contact@example.com">
+                <label for="profBio">Bio / Haqqınızda</label>
+                <textarea id="profBio" class="form-control" rows="3" placeholder="Qısa məlumat, təsvir, peşəniz və ya şüarınız..."></textarea>
               </div>
             </div>
-          </div>
 
-          <button type="submit" id="saveProfileBtn" class="btn-primary" style="margin-top:12px;">
-            Dəyişiklikləri yadda saxla
-          </button>
-        </form>
-      </div>
+            <div class="form-group" style="margin-top:24px;">
+              <label class="form-label-bold" style="font-size:16px;margin-bottom:12px;">Sosial Şəbəkə Linkləri</label>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="socInstagram">Instagram</label>
+                  <input type="url" id="socInstagram" class="form-control" placeholder="https://instagram.com/...">
+                </div>
+                <div class="form-group">
+                  <label for="socYoutube">YouTube</label>
+                  <input type="url" id="socYoutube" class="form-control" placeholder="https://youtube.com/@...">
+                </div>
+                <div class="form-group">
+                  <label for="socTiktok">TikTok</label>
+                  <input type="url" id="socTiktok" class="form-control" placeholder="https://tiktok.com/@...">
+                </div>
+                <div class="form-group">
+                  <label for="socTwitter">X / Twitter</label>
+                  <input type="url" id="socTwitter" class="form-control" placeholder="https://x.com/...">
+                </div>
+                <div class="form-group">
+                  <label for="socLinkedin">LinkedIn</label>
+                  <input type="url" id="socLinkedin" class="form-control" placeholder="https://linkedin.com/in/...">
+                </div>
+                <div class="form-group">
+                  <label for="socWebsite">Şəxsi Vebsayt / Portfolio</label>
+                  <input type="url" id="socWebsite" class="form-control" placeholder="https://yourwebsite.com">
+                </div>
+                <div class="form-group full">
+                  <label for="socEmail">Əlaqə E-poçtu</label>
+                  <input type="email" id="socEmail" class="form-control" placeholder="contact@example.com">
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" id="saveProfileBtn" class="btn-primary" style="margin-top:12px;">
+              💾 Profili yadda saxla
+            </button>
+          </form>
+        </div>
+      </section>
+
     </div>
 
     <!-- Right Column: Live Phone Mockup Preview -->
     <div class="preview-pane">
       <div class="preview-header">
-        <span class="preview-title">Canlı Önizləmə</span>
-        <button id="copyUrlBtn" class="copy-link-btn">Linki kopyala</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="preview-pulse"></span>
+          <span class="preview-title">Canlı Önizləmə</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="refreshPreviewBtn" class="preview-tool-btn" title="Yenilə">🔄</button>
+          <button id="copyUrlBtn" class="copy-link-btn">Linki kopyala</button>
+          <a id="openNewTabBtn" href="#" target="_blank" class="preview-tool-btn" title="Yeni tabda aç">↗</a>
+        </div>
       </div>
 
       <div class="phone-mockup">
@@ -158,48 +363,71 @@
     </div>
   </main>
 
-  <!-- Add/Edit Link Modal -->
-  <div id="linkModal" class="modal-overlay">
+  <!-- Dynamic Create / Edit Module Modal -->
+  <div id="moduleModal" class="modal-overlay">
     <div class="modal-content">
       <div class="modal-header">
-        <h3 id="modalHeading" class="modal-title">Yeni Link Əlavə Et</h3>
+        <h3 id="modalHeading" class="modal-title">Modul Əlavə Et</h3>
         <button id="closeModalBtn" class="close-btn">&times;</button>
       </div>
 
-      <form id="linkForm">
-        <input type="hidden" id="editLinkId">
+      <form id="moduleForm">
+        <input type="hidden" id="editModuleId">
         
+        <!-- Module Type Selector -->
         <div class="form-group">
-          <label for="linkLayout">Modul Növü</label>
-          <select id="linkLayout" class="form-control">
-            <option value="BUTTON">🔘 Standart Düymə (Full Width Button)</option>
-            <option value="THUMBNAIL_GRID_2">🖼️ Şəkilli Qrid Kartı (2-Column Image Card)</option>
+          <label for="moduleTypeSelect">Modul Növü</label>
+          <select id="moduleTypeSelect" class="form-control">
+            <option value="link">🔘 Standart Keçid (Link Button)</option>
+            <option value="card">🖼️ Şəkilli Kart (Card with Thumbnail & Desc)</option>
+            <option value="text">✍️ Mətn / Bölmə Başlığı (Heading & Text)</option>
+            <option value="banner">📸 Şəkil / Banner Afişası (Poster Banner)</option>
+            <option value="embed">🎬 Media Pleyer (YouTube & Spotify Embed)</option>
+            <option value="divider">➖ Bölmə Ayırıcı (Divider Line / Label)</option>
           </select>
         </div>
 
-        <div class="form-group" id="thumbUrlGroup" style="display:none;">
-          <label for="linkThumbnail">Şəkil URL-i (Thumbnail Image)</label>
-          <input type="text" id="linkThumbnail" class="form-control" placeholder="https://... və ya /assets/iiamj-post1.png">
+        <!-- Field: Title / Heading -->
+        <div class="form-group" id="fGroupTitle">
+          <label id="lblTitle" for="moduleTitle">Başlıq</label>
+          <input type="text" id="moduleTitle" class="form-control" placeholder="Məs: Ən Son Videom, Yeni Kitabım və s.">
         </div>
 
-        <div class="form-group">
-          <label for="linkTitle">Başlıq</label>
-          <input type="text" id="linkTitle" class="form-control" placeholder="Məs: Portfolio Vebsaytım">
+        <!-- Field: Target URL -->
+        <div class="form-group" id="fGroupUrl">
+          <label id="lblUrl" for="moduleUrl">Keçid (URL)</label>
+          <input type="url" id="moduleUrl" class="form-control" placeholder="https://example.com və ya YouTube/Spotify linki">
         </div>
 
-        <div class="form-group">
-          <label for="linkUrl">Keçid (URL)</label>
-          <input type="url" id="linkUrl" class="form-control" placeholder="https://example.com" required>
+        <!-- Field: Description / Text Content -->
+        <div class="form-group" id="fGroupDesc" style="display:none;">
+          <label id="lblDesc" for="moduleDesc">Mətn / Təsvir</label>
+          <textarea id="moduleDesc" class="form-control" rows="3" placeholder="Kart təsviri və ya mətn bloku..."></textarea>
         </div>
 
-        <div class="form-group" id="iconGroup">
-          <label for="linkIcon">İkon / Emoji</label>
-          <input type="text" id="linkIcon" class="form-control" placeholder="🔗, 🌐, 📦, 🎬, 💼, 📸" value="🔗">
+        <!-- Field: Image URL (Thumbnail or Banner) -->
+        <div class="form-group" id="fGroupImage" style="display:none;">
+          <label id="lblImage" for="moduleImage">Şəkil URL-i</label>
+          <input type="text" id="moduleImage" class="form-control" placeholder="https://... və ya /assets/iiamj-post1.png">
         </div>
 
-        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <!-- Field: Icon / Emoji -->
+        <div class="form-group" id="fGroupIcon">
+          <label for="moduleIcon">İkon / Emoji</label>
+          <input type="text" id="moduleIcon" class="form-control" placeholder="🔗, 🌐, 📦, 🎬, 💼, 📸" value="🔗">
+        </div>
+
+        <!-- Field: 2-Column Grid Toggle -->
+        <div class="form-group" id="fGroupGrid" style="display:none;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="moduleGridCheck">
+            <span>2 sütunlu yan-yana qrid kartı (Side-by-side grid)</span>
+          </label>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:24px;">
           <button type="button" id="cancelModalBtn" class="btn-secondary">Ləğv et</button>
-          <button type="submit" id="saveLinkBtn" class="btn-primary">Yadda saxla</button>
+          <button type="submit" id="saveModuleBtn" class="btn-primary">Yadda saxla</button>
         </div>
       </form>
     </div>
