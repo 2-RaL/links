@@ -96,6 +96,10 @@
                 <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fafafa,#e5e5e5)"></div>
                 Minimal
               </div>
+              <div class="theme-pill" data-theme="stone">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#CFC8BE,#1C1B19)"></div>
+                Warm Stone
+              </div>
             </div>
           </div>
 
@@ -164,9 +168,23 @@
 
       <form id="linkForm">
         <input type="hidden" id="editLinkId">
+        
+        <div class="form-group">
+          <label for="linkLayout">Modul Növü</label>
+          <select id="linkLayout" class="form-control">
+            <option value="BUTTON">🔘 Standart Düymə (Full Width Button)</option>
+            <option value="THUMBNAIL_GRID_2">🖼️ Şəkilli Qrid Kartı (2-Column Image Card)</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="thumbUrlGroup" style="display:none;">
+          <label for="linkThumbnail">Şəkil URL-i (Thumbnail Image)</label>
+          <input type="text" id="linkThumbnail" class="form-control" placeholder="https://... və ya /assets/iiamj-post1.png">
+        </div>
+
         <div class="form-group">
           <label for="linkTitle">Başlıq</label>
-          <input type="text" id="linkTitle" class="form-control" placeholder="Məs: Portfolio Vebsaytım" required>
+          <input type="text" id="linkTitle" class="form-control" placeholder="Məs: Portfolio Vebsaytım">
         </div>
 
         <div class="form-group">
@@ -174,7 +192,7 @@
           <input type="url" id="linkUrl" class="form-control" placeholder="https://example.com" required>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="iconGroup">
           <label for="linkIcon">İkon / Emoji</label>
           <input type="text" id="linkIcon" class="form-control" placeholder="🔗, 🌐, 📦, 🎬, 💼, 📸" value="🔗">
         </div>

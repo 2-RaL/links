@@ -70,12 +70,17 @@ function renderLinks() {
     return;
   }
 
-  container.innerHTML = currentLinks.map(l => `
+  container.innerHTML = currentLinks.map(l => {
+    const isGrid = l.layout === 'THUMBNAIL_GRID_2';
+    const iconDisplay = isGrid && l.thumbnail ? `<img src="${escapeStr(l.thumbnail)}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;">` : (l.icon || '🔗');
+    const layoutTag = isGrid ? '<span style="font-size:11px;background:#e0f2fe;color:#0284c7;padding:2px 6px;border-radius:4px;font-weight:600;margin-left:6px;">Qrid</span>' : '';
+
+    return `
     <div class="dash-link-card" data-id="${l.id}">
       <div class="dash-link-left">
-        <div class="dash-link-icon">${l.icon || '🔗'}</div>
+        <div class="dash-link-icon">${iconDisplay}</div>
         <div class="dash-link-info">
-          <div class="dash-link-title">${escapeStr(l.title)}</div>
+          <div class="dash-link-title">${escapeStr(l.title || 'Şəkilli Link')} ${layoutTag}</div>
           <div class="dash-link-url">${escapeStr(l.url)}</div>
         </div>
       </div>
@@ -87,7 +92,8 @@ function renderLinks() {
         <button class="icon-btn delete" onclick="deleteLink(${l.id})" title="Sil">🗑️</button>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function escapeStr(s) {
@@ -149,10 +155,19 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
 // Modal Logic
 const modal = document.getElementById('linkModal');
 const linkForm = document.getElementById('linkForm');
+const linkLayout = document.getElementById('linkLayout');
+const thumbUrlGroup = document.getElementById('thumbUrlGroup');
+
+linkLayout.addEventListener('change', () => {
+  thumbUrlGroup.style.display = (linkLayout.value === 'THUMBNAIL_GRID_2') ? 'block' : 'none';
+});
 
 document.getElementById('openAddModalBtn').onclick = () => {
   document.getElementById('modalHeading').textContent = 'Yeni Link Əlavə Et';
   document.getElementById('editLinkId').value = '';
+  document.getElementById('linkLayout').value = 'BUTTON';
+  document.getElementById('linkThumbnail').value = '';
+  thumbUrlGroup.style.display = 'none';
   document.getElementById('linkTitle').value = '';
   document.getElementById('linkUrl').value = '';
   document.getElementById('linkIcon').value = '🔗';
@@ -171,7 +186,9 @@ linkForm.addEventListener('submit', async (e) => {
   const payload = {
     title: document.getElementById('linkTitle').value.trim(),
     url: document.getElementById('linkUrl').value.trim(),
-    icon: document.getElementById('linkIcon').value.trim() || '🔗'
+    icon: document.getElementById('linkIcon').value.trim() || '🔗',
+    layout: document.getElementById('linkLayout').value,
+    thumbnail: document.getElementById('linkThumbnail').value.trim()
   };
 
   const isEdit = Boolean(id);
@@ -200,8 +217,11 @@ window.editLink = (id) => {
   if (!link) return;
   document.getElementById('modalHeading').textContent = 'Linki Redaktə Et';
   document.getElementById('editLinkId').value = link.id;
-  document.getElementById('linkTitle').value = link.title;
-  document.getElementById('linkUrl').value = link.url;
+  document.getElementById('linkLayout').value = link.layout || 'BUTTON';
+  document.getElementById('linkThumbnail').value = link.thumbnail || '';
+  thumbUrlGroup.style.display = (link.layout === 'THUMBNAIL_GRID_2') ? 'block' : 'none';
+  document.getElementById('linkTitle').value = link.title || '';
+  document.getElementById('linkUrl').value = link.url || '';
   document.getElementById('linkIcon').value = link.icon || '🔗';
   modal.style.display = 'flex';
 };

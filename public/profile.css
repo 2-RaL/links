@@ -380,3 +380,107 @@ body.theme-minimal {
   --accent: #171717;
   --card-border: #e5e5e5;
 }
+
+/* Warm Stone & Editorial Theme (Jada Sims style) */
+body.theme-stone, body.theme-editorial {
+  --primary: #1C1B19;
+  --bg: #CFC8BE;
+  --card-bg: #1C1B19;
+  --card-border: transparent;
+  --card-shadow: rgba(0, 0, 0, 0.08) 0px 1px 3px 0px, rgba(0, 0, 0, 0.06) 0px 2px 8px 0px;
+  --accent: #1C1B19;
+  --text-muted: #4a4843;
+  --radius: 17.5px;
+}
+
+body.theme-stone .link-card, body.theme-editorial .link-card {
+  background: #1C1B19;
+  color: #F2EFEA;
+  border: none;
+  justify-content: center;
+}
+
+body.theme-stone .link-title, body.theme-editorial .link-title {
+  color: #F2EFEA;
+  text-align: center;
+}
+
+body.theme-stone .link-arrow, body.theme-editorial .link-arrow {
+  display: none;
+}
+
+body.theme-stone .social-btn, body.theme-editorial .social-btn {
+  background: #1C1B19;
+  color: #F2EFEA;
+  border: none;
+}
+
+body.theme-stone .social-btn:hover, body.theme-editorial .social-btn:hover {
+  background: #333333;
+  color: #FFFFFF;
+}
+
+body.theme-stone .back-link, body.theme-editorial .back-link,
+body.theme-stone .made-with-pill, body.theme-editorial .made-with-pill {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  color: #1C1B19;
+}
+
+/* 2-Column Thumbnail Grid Module */
+.links-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.grid-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  overflow: hidden;
+  text-decoration: none;
+  box-shadow: var(--card-shadow);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid var(--card-border);
+}
+
+.grid-card:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.15);
+}
+
+.grid-img-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+
+.grid-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.grid-card:hover .grid-img {
+  transform: scale(1.04);
+}
+
+.grid-card-caption {
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--primary);
+}
+
+body.theme-stone .grid-card-caption, body.theme-editorial .grid-card-caption {
+  color: #F2EFEA;
+}
+

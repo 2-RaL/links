@@ -42,6 +42,8 @@ db.exec(`
     title TEXT NOT NULL,
     url TEXT NOT NULL,
     icon TEXT DEFAULT '🔗',
+    layout TEXT DEFAULT 'BUTTON',
+    thumbnail TEXT DEFAULT '',
     position INTEGER DEFAULT 0,
     active INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -53,6 +55,9 @@ db.exec(`
     expires_at INTEGER NOT NULL
   );
 `);
+
+try { db.exec("ALTER TABLE links ADD COLUMN layout TEXT DEFAULT 'BUTTON';"); } catch {}
+try { db.exec("ALTER TABLE links ADD COLUMN thumbnail TEXT DEFAULT '';"); } catch {}
 
 // 2. Auth & Crypto Helpers
 function hashPassword(password) {
@@ -205,7 +210,23 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
     socialIcons.push(`<a href="mailto:${escapeHtml(socials.email)}" class="social-btn" title="Email"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></a>`);
   }
 
-  const linksHtml = userLinks.map(l => `
+  const regularLinks = userLinks.filter(l => (l.layout || 'BUTTON') !== 'THUMBNAIL_GRID_2');
+  const gridLinks = userLinks.filter(l => (l.layout || 'BUTTON') === 'THUMBNAIL_GRID_2');
+
+  const gridHtml = gridLinks.length ? `
+    <div class="links-grid">
+      ${gridLinks.map(l => `
+        <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="grid-card">
+          <div class="grid-img-wrap">
+            <img src="${escapeHtml(l.thumbnail || '/assets/iiamj-post1.png')}" alt="${escapeHtml(l.title || 'Image Link')}" class="grid-img">
+          </div>
+          ${l.title ? `<div class="grid-card-caption">${escapeHtml(l.title)}</div>` : ''}
+        </a>
+      `).join('')}
+    </div>
+  ` : '';
+
+  const buttonsHtml = regularLinks.map(l => `
     <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="link-card">
       <div class="link-card-content">
         <span class="link-icon">${escapeHtml(l.icon || '🔗')}</span>
@@ -216,6 +237,8 @@ function renderUserProfile(user, profile, userLinks, isOwner) {
       <span class="link-arrow">→</span>
     </a>
   `).join('');
+
+  const linksHtml = gridHtml + buttonsHtml;
 
   const ownerToolbar = isOwner ? `
     <div style="margin-bottom: 16px;">
@@ -646,17 +669,19 @@ const server = createServer(async (request, response) => {
       return;
     }
     try {
-      const { title, url, icon } = await readJsonBody(request);
-      if (!title || !url) {
-        json(response, 400, { error: 'Başlıq və Link daxil edilməlidir.' });
+      const { title, url, icon, layout, thumbnail } = await readJsonBody(request);
+      if (!url) {
+        json(response, 400, { error: 'Keçid (URL) daxil edilməlidir.' });
         return;
       }
       const maxPos = db.prepare('SELECT MAX(position) as m FROM links WHERE user_id = ?').get(user.id)?.m ?? -1;
-      const res = db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, ?)').run(
+      const res = db.prepare('INSERT INTO links (user_id, title, url, icon, layout, thumbnail, position) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
         user.id,
-        title.trim(),
+        (title || '').trim(),
         url.trim(),
         icon || '🔗',
+        layout || 'BUTTON',
+        thumbnail || '',
         maxPos + 1
       );
       const newLink = db.prepare('SELECT * FROM links WHERE id = ?').get(res.lastInsertRowid);
@@ -676,16 +701,18 @@ const server = createServer(async (request, response) => {
     }
     const linkId = parseInt(pathname.replace('/api/user/links/', ''), 10);
     try {
-      const { title, url, icon, active, position } = await readJsonBody(request);
+      const { title, url, icon, active, position, layout, thumbnail } = await readJsonBody(request);
       db.prepare(`
         UPDATE links
         SET title = COALESCE(?, title),
             url = COALESCE(?, url),
             icon = COALESCE(?, icon),
+            layout = COALESCE(?, layout),
+            thumbnail = COALESCE(?, thumbnail),
             active = COALESCE(?, active),
             position = COALESCE(?, position)
         WHERE id = ? AND user_id = ?
-      `).run(title, url, icon, active !== undefined ? (active ? 1 : 0) : null, position, linkId, user.id);
+      `).run(title, url, icon, layout, thumbnail, active !== undefined ? (active ? 1 : 0) : null, position, linkId, user.id);
 
       json(response, 200, { success: true });
     } catch (err) {
