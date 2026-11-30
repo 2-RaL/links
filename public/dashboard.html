@@ -4,58 +4,66 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Studio · Liinks</title>
-  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="/dashboard.css">
 </head>
 <body class="studio-body" data-pane="blocks">
 
   <!-- 1. LEFT SLIM ICON SIDEBAR -->
-  <aside class="studio-sidebar">
+  <aside class="studio-sidebar" id="studioSidebar">
     <div class="sidebar-top">
       <a href="/" class="sidebar-brand-logo" title="Liinks Ana Səhifə">⚡</a>
       
-      <nav class="sidebar-nav" aria-label="İdarəetmə menyusu">
+      <button type="button" id="toggleSidebar" class="sidebar-nav-btn sidebar-toggle" aria-controls="studioSidebarNav" aria-expanded="false" aria-label="Menyu adlarını göstər"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="sidebar-label" aria-hidden="true">Menyu</span></button>
+      <nav class="sidebar-nav" id="studioSidebarNav" aria-label="İdarəetmə menyusu">
         <button type="button" class="sidebar-nav-btn" data-pane="search" title="Axtar" aria-label="Axtar" aria-keyshortcuts="Control+K Meta+K">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Axtar</span>
         </button>
         <button type="button" class="sidebar-nav-btn" data-pane="home" title="Ana səhifə" aria-label="Ana səhifə">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8v9H3z"/><path d="M9 20v-7h6v7"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Ana səhifə</span>
         </button>
         <button type="button" class="sidebar-nav-btn active" data-pane="blocks" title="Səhifəni redaktə et" aria-label="Səhifəni redaktə et" aria-current="true">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H4v16h16v-8M9 15l1-4 8-8 3 3-8 8z"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Səhifəni redaktə et</span>
         </button>
         <button type="button" class="sidebar-nav-btn" data-pane="styles" title="Dizayn və üslub" aria-label="Dizayn və üslub">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M5 14l9-9 5 5-9 9H5zm7-7 5 5"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Dizayn və üslub</span>
         </button>
         <span class="sidebar-divider" aria-hidden="true"></span>
         <button type="button" class="sidebar-nav-btn" data-pane="analytics" title="Statistika" aria-label="Statistika">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
-        </button>
-        <button type="button" class="sidebar-nav-btn" data-pane="audience" title="Auditoriya" aria-label="Auditoriya">
-          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3m2-17a3 3 0 0 1 0 6m1 4a4 4 0 0 1 3 4v3"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Statistika</span>
         </button>
         <button type="button" class="sidebar-nav-btn" data-pane="forms" title="Formalar" aria-label="Formalar">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Formalar</span>
         </button>
         <span class="sidebar-divider" aria-hidden="true"></span>
         <button type="button" class="sidebar-nav-btn" data-pane="mockups" title="Cihaz önizləməsi" aria-label="Cihaz önizləməsi">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Cihaz önizləməsi</span>
         </button>
         <button type="button" class="sidebar-nav-btn" data-pane="print" title="Önizləməni çap et" aria-label="Önizləməni çap et">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8V3h12v5M6 17H3V9h18v8h-3M6 14h12v7H6z"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Önizləməni çap et</span>
         </button>
         <span class="sidebar-divider" aria-hidden="true"></span>
         <button type="button" class="sidebar-nav-btn" data-pane="profiles" title="Profil" aria-label="Profil">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M6 18a6 6 0 0 1 12 0"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Profil</span>
         </button>
         <button type="button" class="sidebar-nav-btn" data-pane="settings" title="Ayarlar" aria-label="Ayarlar">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-1 3-3 1-3 3 2 2-1 3 3 3 3-1 2 4 3-2 3-1 1-3 2-3-2-3-1-3-3-1-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="sidebar-label" aria-hidden="true">Ayarlar</span>
         </button>
       </nav>
     </div>
 
     <div class="sidebar-bottom">
       <a id="sidebarUserAvatarLink" href="#" target="_blank" rel="noopener" class="sidebar-user-avatar" title="Canlı profiliniz" aria-label="Canlı profiliniz">
-        <img id="headerUserAvatar" src="/assets/avatar-donika.parker.jpg" alt="" onerror="this.src='/assets/avatar-donika.parker.jpg'">
+        <span id="sidebarAvatarInitial" aria-hidden="true">L</span><img id="headerUserAvatar" alt="" hidden>
       </a>
       <button id="logoutBtn" class="sidebar-logout-btn" type="button" title="Çıxış et">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
@@ -82,7 +90,7 @@
         <summary class="accordion-header">
           <div class="acc-title-left">
             <span class="acc-icon-wrap">
-              <img id="accHeaderAvatarThumb" src="/assets/avatar-donika.parker.jpg" alt="" class="acc-avatar-thumb">
+              <span id="panelAvatarInitial" class="acc-avatar-thumb" aria-hidden="true">L</span><img id="accHeaderAvatarThumb" alt="" class="acc-avatar-thumb" hidden>
             </span>
             <span class="acc-title-text">Profil</span>
           </div>
@@ -242,10 +250,10 @@
 
       <!-- Responsive Device Toggles -->
       <div class="canvas-device-toggle">
-        <button type="button" class="device-toggle-btn active" id="btnViewMobile" aria-pressed="true" title="Mobil görünüş" onclick="switchDeviceView('mobile')">
+        <button type="button" class="device-toggle-btn active" id="btnViewMobile" aria-pressed="true" title="Mobil görünüş" aria-label="Mobil görünüş" onclick="switchDeviceView('mobile')">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
         </button>
-        <button type="button" class="device-toggle-btn" id="btnViewDesktop" aria-pressed="false" title="Masaüstü görünüş" onclick="switchDeviceView('desktop')">
+        <button type="button" class="device-toggle-btn" id="btnViewDesktop" aria-pressed="false" title="Masaüstü görünüş" aria-label="Masaüstü görünüş" onclick="switchDeviceView('desktop')">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
         </button>
       </div>
@@ -270,11 +278,11 @@
 
         <!-- Phone In-Screen Browser Top Bar -->
         <div class="phone-browser-header">
-          <button type="button" class="phone-bar-btn" title="Paylaş" onclick="sharePage()">
+          <button type="button" class="phone-bar-btn" title="Paylaş" aria-label="Paylaş" onclick="sharePage()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           </button>
           <span class="phone-url-display" id="phoneUrlText"></span>
-          <button type="button" class="phone-bar-btn" title="Kopyala" onclick="copyHandleLink()">
+          <button type="button" class="phone-bar-btn" title="Kopyala" aria-label="Linki kopyala" onclick="copyHandleLink()">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           </button>
         </div>
@@ -295,7 +303,7 @@
       <div class="styles-top-toolbar">
         <div class="search-styles-bar">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="searchStylesInput" placeholder="Üslub axtar" oninput="filterStylesMenu(this.value)">
+          <input type="search" id="searchStylesInput" placeholder="Görünüş ayarlarını axtar" aria-label="Görünüş ayarlarını axtar">
         </div>
         <button type="button" class="btn-undo-redo" id="undoStyleBtn" title="Geri al" disabled onclick="undoStyleChange()">↺</button>
         <button type="button" class="btn-undo-redo" id="redoStyleBtn" title="İrəli al" disabled onclick="redoStyleChange()">↻</button>
@@ -303,6 +311,7 @@
 
       <h2 class="workspace-heading">Görünüş</h2>
       <form id="designForm">
+        <p id="styleSearchEmpty" class="collection-help" hidden>Bu axtarışa uyğun ayar yoxdur.</p>
         <!-- Style Section 1: Ümumi görünüş -->
         <details class="studio-style-accordion">
           <summary class="style-accordion-header">
@@ -316,9 +325,9 @@
             <div class="style-subgroup">
               <label class="style-field-label">Düymə Küncləri (Radius)</label>
               <div class="style-options-grid-3">
-                <button type="button" class="style-pill-btn active" data-radius="pill">Pill</button>
-                <button type="button" class="style-pill-btn" data-radius="rounded">Rounded</button>
-                <button type="button" class="style-pill-btn" data-radius="square">Square</button>
+                <button type="button" class="style-pill-btn active" data-radius="pill">Oval</button>
+                <button type="button" class="style-pill-btn" data-radius="rounded">Yumru</button>
+                <button type="button" class="style-pill-btn" data-radius="square">Düz</button>
               </div>
             </div>
           </div>
@@ -337,9 +346,9 @@
             <div class="style-subgroup">
               <label class="style-field-label">Düymə Tərzi</label>
               <div class="style-options-grid-3">
-                <button type="button" class="style-pill-btn active" data-style="solid">Solid</button>
-                <button type="button" class="style-pill-btn" data-style="outline">Outline</button>
-                <button type="button" class="style-pill-btn" data-style="shadow">Shadow</button>
+                <button type="button" class="style-pill-btn active" data-style="solid">Dolu</button>
+                <button type="button" class="style-pill-btn" data-style="outline">Kontur</button>
+                <button type="button" class="style-pill-btn" data-style="shadow">Kölgəli</button>
               </div>
             </div>
           </div>
@@ -358,10 +367,10 @@
             <div class="style-subgroup">
               <label class="style-field-label">Əsas Şrift</label>
               <div class="style-options-grid-2">
-                <button type="button" class="style-pill-btn active" data-font="default">Sans Modern</button>
-                <button type="button" class="style-pill-btn" data-font="serif">Serif Classic</button>
-                <button type="button" class="style-pill-btn" data-font="display">Bold Display</button>
-                <button type="button" class="style-pill-btn" data-font="mono">Clean Mono</button>
+                <button type="button" class="style-pill-btn active" data-font="default">Müasir</button>
+                <button type="button" class="style-pill-btn" data-font="serif">Klassik</button>
+                <button type="button" class="style-pill-btn" data-font="display">Vurğulu</button>
+                <button type="button" class="style-pill-btn" data-font="mono">Mono</button>
               </div>
             </div>
           </div>
@@ -390,36 +399,40 @@
               <div id="customBgColorWrap" style="display:none; margin-top:10px;">
                 <label style="font-size:12px;color:#64748b;">Fon Rəngi</label>
                 <div style="display:flex;gap:8px;align-items:center;">
-                  <input type="color" id="customBgColorPick" value="#ffffff" onchange="document.getElementById('customBgColorText').value = this.value; updateLivePreview();" style="width:36px;height:36px;padding:2px;border:none;border-radius:6px;cursor:pointer;">
-                  <input type="text" id="customBgColorText" class="studio-input" placeholder="#ffffff" oninput="updateLivePreview()">
+                  <input type="color" id="customBgColorPick" value="#ffffff" style="width:36px;height:36px;padding:2px;border:none;border-radius:6px;cursor:pointer;">
+                  <input type="text" id="customBgColorText" class="studio-input" placeholder="#ffffff">
                 </div>
               </div>
 
               <!-- Gradient Controls -->
               <div id="customGradientWrap" style="display:none; margin-top:10px;">
                 <label style="font-size:12px;color:#64748b;">CSS Qradiyent Kodu</label>
-                <input type="text" id="customGradientCode" class="studio-input" placeholder="linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)" oninput="updateLivePreview()">
+                <div class="appearance-presets" aria-label="Hazır qradiyentlər">
+                  <button type="button" class="bottom-util-btn" data-gradient="lavanda">Lavanda</button><button type="button" class="bottom-util-btn" data-gradient="seher">Səhər</button><button type="button" class="bottom-util-btn" data-gradient="gunbatimi">Günbatımı</button>
+                </div>
+                <input type="text" id="customGradientCode" class="studio-input" placeholder="linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)">
               </div>
 
               <!-- Image Controls -->
               <div id="customImageWrap" style="display:none; margin-top:10px;">
                 <label style="font-size:12px;color:#64748b;">Fon Şəkli URL-i</label>
-                <input type="text" id="customBgImage" class="studio-input" placeholder="https://..." oninput="updateLivePreview()">
+                <input type="text" id="customBgImage" class="studio-input" placeholder="https://...">
+                <label class="bottom-util-btn appearance-file">Fon şəkli yüklə<input type="file" id="appearanceImageUpload" accept="image/jpeg,image/png,image/gif,image/webp"></label>
               </div>
 
               <!-- Text & Card Color Override -->
               <div style="margin-top:12px;">
                 <label style="font-size:12px;color:#64748b;">Mətn Rəngi</label>
                 <div style="display:flex;gap:8px;align-items:center;">
-                  <input type="color" id="customTextColorPick" value="#0f172a" onchange="document.getElementById('customTextColorText').value = this.value; updateLivePreview();" style="width:36px;height:36px;padding:2px;border:none;border-radius:6px;cursor:pointer;">
-                  <input type="text" id="customTextColorText" class="studio-input" placeholder="#0f172a" oninput="updateLivePreview()">
+                  <input type="color" id="customTextColorPick" value="#0f172a" style="width:36px;height:36px;padding:2px;border:none;border-radius:6px;cursor:pointer;">
+                  <input type="text" id="customTextColorText" class="studio-input" placeholder="#0f172a">
                 </div>
               </div>
               <div style="margin-top:10px;">
                 <label style="font-size:12px;color:#64748b;">Kart / Düymə Fon Rəngi</label>
                 <div style="display:flex;gap:8px;align-items:center;">
-                  <input type="color" id="customCardBgPick" value="#ffffff" onchange="document.getElementById('customCardBgText').value = this.value; updateLivePreview();" style="width:36px;height:36px;padding:2px;border:none;border-radius:6px;cursor:pointer;">
-                  <input type="text" id="customCardBgText" class="studio-input" placeholder="#ffffff" oninput="updateLivePreview()">
+                  <input type="color" id="customCardBgPick" value="#ffffff" style="width:36px;height:36px;padding:2px;border:none;border-radius:6px;cursor:pointer;">
+                  <input type="text" id="customCardBgText" class="studio-input" placeholder="#ffffff">
                 </div>
               </div>
 
@@ -427,7 +440,7 @@
           </div>
         </details>
 
-        <details class="studio-style-accordion">
+        <details class="studio-style-accordion" id="sharingOptions">
           <summary class="style-accordion-header"><span>Paylaşım</span><span class="style-acc-chevron">›</span></summary>
           <div class="style-accordion-body"><label><input type="checkbox" id="showShare" checked> Profildə paylaşım düyməsini göstər</label></div>
         </details>
@@ -473,9 +486,10 @@
           </div>
         </details>
 
-        <button type="submit" id="saveDesignBtn" class="btn-studio-publish-styles">
-          💾 Dizaynı yadda saxla
-        </button>
+        <div class="appearance-actions">
+          <button type="button" class="bottom-util-btn" id="resetAppearance">Standart görünüş</button>
+          <button type="submit" id="saveDesignBtn" class="btn-studio-publish-styles">Görünüşü saxla</button>
+        </div>
       </form>
 
     </div>
@@ -484,14 +498,14 @@
   <!-- ==========================================================================
        5. LIINKS OFFICIAL "ADD BLOCK" MODAL (EXACT 25 MODULES WITH VISUAL PREVIEWS)
        ========================================================================== -->
-  <div id="addBlockModal" class="modal-overlay">
+  <div id="addBlockModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Blok əlavə et">
     <div class="modal-content modal-content-wide">
       
       <!-- Modal Header -->
       <div class="modal-header">
         <div>
           <h3 class="modal-title">Blok əlavə et</h3>
-          <p class="modal-subtitle">Choose from 25 powerful building blocks to grow your audience and revenue.</p>
+          <p class="modal-subtitle">Keçid, media və digər məzmun üçün blok seçin.</p>
         </div>
         <button type="button" class="close-btn" onclick="closeAddBlockPicker()">&times;</button>
       </div>
@@ -503,7 +517,7 @@
           <input type="text" id="filterModuleSearch" placeholder="Search blocks..." oninput="filterAddBlockCards(this.value)">
         </div>
         <div class="picker-cat-pills">
-          <button type="button" class="cat-pill active" onclick="filterAddBlockCat('all', this)">All (25)</button>
+          <button type="button" class="cat-pill active" onclick="filterAddBlockCat('all', this)">All</button>
           <button type="button" class="cat-pill" onclick="filterAddBlockCat('links', this)">Links & Action</button>
           <button type="button" class="cat-pill" onclick="filterAddBlockCat('media', this)">Media & Content</button>
           <button type="button" class="cat-pill" onclick="filterAddBlockCat('growth', this)">Growth & Monetize</button>
@@ -616,6 +630,11 @@
           <span class="xa2DiK918GQ2zvJjchq6"><span>Highlight your roles, experience, and career history.</span></span>
         </button>
 
+        <button type="button" aria-label="Şəkil qalereyası" data-cat="media" class="n5AVp7639ozl25kzU_p9" onclick="selectBlockFromPicker('gallery')">
+          <span class="eLSq00MsI2vbcpuR24pQ">Şəkil qalereyası</span>
+          <span class="xa2DiK918GQ2zvJjchq6">Bir blokda çoxlu şəkil göstərin.</span>
+        </button>
+
         <!-- 9. Instagram link -->
         <button type="button" aria-label="Instagram link" data-cat="media" class="n5AVp7639ozl25kzU_p9" onclick="selectBlockFromPicker('instagram')">
           <span class="QJphVGrWltt39Vp76K4N" aria-hidden="true">
@@ -626,7 +645,7 @@
             </div>
           </span>
           <span class="eLSq00MsI2vbcpuR24pQ">Instagram link</span>
-          <span class="xa2DiK918GQ2zvJjchq6"><span>Display your latest Instagram posts. Updates whenever you post new content.</span></span>
+          <span class="xa2DiK918GQ2zvJjchq6"><span>Peşəkar profildən son üç paylaşımı göstərin və ya post keçidlərini əl ilə əlavə edin.</span></span>
         </button>
 
         <!-- 10. Text -->
@@ -639,7 +658,7 @@
             </div>
           </span>
           <span class="eLSq00MsI2vbcpuR24pQ">Text</span>
-          <span class="xa2DiK918GQ2zvJjchq6"><span>Tell your story with headings and formatted text.</span></span>
+          <span class="xa2DiK918GQ2zvJjchq6"><span>Başlıq və bir neçə abzasla mətn dərc edin.</span></span>
         </button>
 
         <!-- 11. Sticky note -->
@@ -661,7 +680,7 @@
             </div>
           </span>
           <span class="eLSq00MsI2vbcpuR24pQ">Timeline</span>
-          <span class="xa2DiK918GQ2zvJjchq6"><span>Explain a process or show milestones along a journey.</span></span>
+          <span class="xa2DiK918GQ2zvJjchq6"><span>Tarix, başlıq və təsviri olan mərhələlər əlavə edin.</span></span>
         </button>
 
         <!-- 13. Quote -->
@@ -744,7 +763,7 @@
             </div>
           </span>
           <span class="eLSq00MsI2vbcpuR24pQ">Booking calendar</span>
-          <span class="xa2DiK918GQ2zvJjchq6"><span>Embed your Calendly or Cal.com booking page so visitors can book without leaving your page.</span></span>
+          <span class="xa2DiK918GQ2zvJjchq6"><span>Calendly, Cal.com və ya digər rezervasiya səhifəsinə keçid verin.</span></span>
         </button>
 
         <!-- 20. Countdown -->
@@ -794,7 +813,7 @@
             </div>
           </span>
           <span class="eLSq00MsI2vbcpuR24pQ">Heading</span>
-          <span class="xa2DiK918GQ2zvJjchq6"><span>Label a section, with optional lines. Leave it empty for a divider or spacer.</span></span>
+          <span class="xa2DiK918GQ2zvJjchq6"><span>Bölməyə başlıq əlavə edin. Xətt üçün Ayırıcı xətt blokunu seçin.</span></span>
         </button>
 
         <!-- 24. Folder -->
@@ -807,7 +826,7 @@
             </span>
           </span>
           <span class="eLSq00MsI2vbcpuR24pQ">Folder</span>
-          <span class="xa2DiK918GQ2zvJjchq6"><span>Bundle related blocks into a collapsible section.</span></span>
+          <span class="xa2DiK918GQ2zvJjchq6"><span>Bir neçə əlaqəli keçidi açılıb-bağlanan qovluqda toplayın.</span></span>
         </button>
 
         <!-- 25. New tab -->
@@ -828,18 +847,21 @@
   <!-- ==========================================================================
        6. CONFIGURE / EDIT BLOCK MODAL (DYNAMIC PARAMETERS FOR ALL 25 MODULES)
        ========================================================================== -->
-  <div id="moduleModal" class="modal-overlay">
+  <div id="moduleModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
     <div class="modal-content modal-content-sm">
       <div class="modal-header">
         <h3 id="modalHeading" class="modal-title">Modulu Tənzimlə</h3>
-        <button id="closeModalBtn" class="close-btn">&times;</button>
+        <div class="module-header-actions">
+          <button type="submit" id="saveUrlBlockBtn" class="btn-studio-save" form="moduleForm" hidden>Yarat</button>
+          <button type="button" id="closeModalBtn" class="close-btn" aria-label="Bağla">&times;</button>
+        </div>
       </div>
 
       <form id="moduleForm">
         <input type="hidden" id="editModuleId">
         
         <!-- Module Type Selector -->
-        <div class="form-group">
+        <div class="form-group" id="moduleTypeGroup">
           <label for="moduleTypeSelect">Modul Növü</label>
           <select id="moduleTypeSelect" class="studio-input">
             <optgroup label="Keçidlər & Əlaqə">
@@ -855,6 +877,7 @@
               <option value="card">Şəkilli kart</option>
               <option value="banner">Banner</option>
               <option value="embed">Media yerləşdirmə</option>
+              <option value="gallery">▦ Şəkil qalereyası</option>
               <option value="image">🖼️ Image button (Geniş şəkil və poster)</option>
               <option value="audio">🎵 Audio (Spotify, musiqi & pleylist)</option>
               <option value="video">🎬 Video (YouTube, Vimeo video pleyer)</option>
@@ -884,6 +907,9 @@
           </select>
         </div>
 
+        <fieldset id="urlLayoutGroup" class="url-workspace-section" hidden>
+          <legend>Düzülüş</legend><div id="urlLayoutOptions" class="url-layout-options"></div><div id="imageLayoutOptions" class="url-layout-options" hidden></div>
+        </fieldset>
         <!-- Field: Title / Heading -->
         <div class="form-group" id="fGroupTitle">
           <label id="lblTitle" for="moduleTitle">Başlıq</label>
@@ -893,9 +919,37 @@
         <!-- Field: Target URL -->
         <div class="form-group" id="fGroupUrl">
           <label id="lblUrl" for="moduleUrl">Keçid (URL)</label>
-          <input type="url" id="moduleUrl" class="studio-input" placeholder="https://example.com">
+          <div class="module-url-entry"><input type="url" id="moduleUrl" class="studio-input" placeholder="https://example.com"><button type="button" id="urlSuggestTitle" class="bottom-util-btn" hidden>Adı doldur</button></div>
         </div>
 
+        <div class="form-group" id="followLinksGroup" hidden>
+          <label for="followInstagram">Instagram</label><input type="url" id="followInstagram" class="studio-input" placeholder="https://instagram.com/...">
+          <label for="followTiktok">TikTok</label><input type="url" id="followTiktok" class="studio-input" placeholder="https://tiktok.com/@...">
+          <label for="followTwitter">X</label><input type="url" id="followTwitter" class="studio-input" placeholder="https://x.com/...">
+        </div>
+        <div class="form-group" id="instagramModeGroup" hidden>
+          <label for="instagramMode">Paylaşımların mənbəyi</label>
+          <select id="instagramMode" class="studio-input"><option value="auto">Avtomatik · son 3 paylaşım</option><option value="manual">Post keçidlərini əl ilə əlavə et</option></select>
+          <p id="instagramFeedStatus" class="collection-help" role="status"></p>
+        </div>
+        <div class="form-group" id="galleryColumnsGroup" hidden>
+          <label for="galleryColumns">Sütun sayı</label>
+          <select id="galleryColumns" class="studio-input"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+        </div>
+        <fieldset id="moduleCollection" class="custom-form-builder" hidden>
+          <legend id="moduleCollectionLegend">Elementlər</legend>
+          <div id="moduleCollectionRows"></div>
+          <div class="collection-actions">
+            <button type="button" id="addCollectionItem" class="bottom-util-btn">+ Əlavə et</button>
+            <label id="galleryUploadLabel" class="bottom-util-btn" hidden>Şəkilləri yüklə<input type="file" id="galleryUpload" accept="image/jpeg,image/png,image/gif,image/webp" multiple></label>
+          </div>
+          <p id="collectionStatus" class="collection-help" role="status"></p>
+        </fieldset>
+        <fieldset id="customFormBuilder" class="custom-form-builder" hidden>
+          <legend>Forma sahələri</legend>
+          <div id="customFormFields"></div>
+          <button type="button" id="addFormFieldBtn" class="bottom-util-btn">+ Sahə əlavə et</button>
+        </fieldset>
         <div class="form-group" id="moduleDetailsGroup" hidden>
           <label for="moduleDetails" id="moduleDetailsLabel"></label>
           <textarea id="moduleDetails" class="studio-textarea" rows="3"></textarea>
@@ -976,11 +1030,52 @@
         <div class="form-group" id="fGroupGrid" style="display:none;">
           <label class="checkbox-label">
             <input type="checkbox" id="moduleGridCheck">
-            <span>2 sütunlu yan-yana qrid kartı (Side-by-side grid)</span>
+            <span>Digər şəkil blokları ilə yan-yana göstər</span>
           </label>
+          <button type="button" class="bottom-util-btn" id="switchToGallery">Çoxlu şəkil üçün qalereya yarat</button>
         </div>
 
-        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <div id="urlExtraSettings" hidden>
+          <label for="urlPrivateTag">Teq</label><input id="urlPrivateTag" class="studio-input" maxlength="100">
+          <p class="collection-help">Teq yalnız redaktorda və axtarışda görünür.</p>
+          <div class="url-addons">
+            <h4>Əlavələr</h4>
+            <details id="urlSchedulePanel"><summary>Cədvəl</summary>
+              <label>Görünmə rejimi<select id="urlScheduleMode" class="studio-input"><option value="always">Həmişə</option><option value="range">Tarix aralığı</option><option value="weekly">Həftəlik</option></select></label>
+              <div id="urlScheduleRange" hidden><label>Başlanğıc<input type="datetime-local" id="urlScheduleFrom" class="studio-input"></label><label>Son<input type="datetime-local" id="urlScheduleTo" class="studio-input"></label></div>
+              <div id="urlScheduleWeekly" hidden><div id="urlScheduleDays" class="url-schedule-days"></div><label>Başlanğıc saatı<input type="time" id="urlWeeklyStart" class="studio-input"></label><label>Son saat<input type="time" id="urlWeeklyEnd" class="studio-input"></label></div>
+              <p id="urlScheduleZone" class="collection-help"></p>
+            </details>
+            <details id="urlGoalPanel"><summary>Klik hədəfi</summary><label>Hədəf klik sayı<input type="number" id="urlClickGoal" class="studio-input" min="1" max="1000000" step="1" placeholder="Məs. 100"></label><p class="collection-help">Kliklər artdıqca irəliləyiş səhifədə görünür.</p></details>
+            <details id="urlGatePanel"><summary>Giriş şərti</summary>
+              <label>Keçidi açmaq üçün<select id="urlGateMode" class="studio-input"><option value="none">Şərt yoxdur</option><option value="email">E-poçt daxil et</option><option value="password">Parol daxil et</option></select></label>
+              <div id="urlGatePasswordGroup" hidden><label>Parol<input type="password" id="urlGatePassword" class="studio-input" autocomplete="new-password" minlength="6" maxlength="128"></label></div>
+              <p class="collection-help">E-poçt cavabları Formalar bölməsinə yazılır.</p>
+            </details>
+          </div>
+        </div>
+        <div id="imageEditorOptions" class="url-workspace-section" hidden>
+          <div class="image-source-actions">
+            <label class="bottom-util-btn image-editor-upload">Fayldan yüklə<input type="file" id="imageModeUpload" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+            <button type="button" id="imageChooseGallery" class="bottom-util-btn">Qalereyadan seç</button>
+            <button type="button" id="imageGenerate" class="bottom-util-btn">AI ilə yarat</button>
+          </div>
+          <div id="imagePromptGroup" class="image-prompt" hidden>
+            <label>Şəkli təsvir edin<textarea id="imagePromptText" class="studio-textarea" rows="2" maxlength="2000"></textarea></label>
+            <button type="button" class="bottom-util-btn" id="imagePromptSubmit">Şəkli yarat</button>
+          </div>
+          <p id="imageEditorStatus" class="collection-help" role="status"></p>
+          <label class="image-click-switch"><input type="checkbox" id="imageDisableClick"> Şəklə klik etməyi söndür</label>
+        </div>
+        <aside id="urlStylesInspector" class="url-inspector" hidden>
+          <h4>Blok üslubu</h4>
+          <label id="imageColumnsInspector" hidden>Sütun sayı<select id="imageInspectorColumns" class="studio-input"><option value="2">2 sütun</option><option value="3">3 sütun</option></select></label>
+          <label id="urlAlignmentLabel">Mətn düzülüşü<select id="urlAlignment" class="studio-input"><option value="left">Sol</option><option value="center">Mərkəz</option><option value="right">Sağ</option></select></label>
+          <label>Animasiya<select id="urlAnimation" class="studio-input"><option value="none">Yoxdur</option><option value="lift">Yüksəlmə</option><option value="pulse">Puls</option><option value="glow">Parıltı</option></select></label>
+          <h5>Ümumi və fərdi üslub</h5><p class="collection-help" id="blockStyleScopeHelp">Ümumi seçim bu növdəki bütün düymələrə tətbiq olunur.</p>
+          <div id="urlStyleRows"></div>
+        </aside>
+        <div id="moduleFormActions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
           <button type="button" id="cancelModalBtn" class="btn-studio-cancel">Ləğv et</button>
           <button type="submit" id="saveModuleBtn" class="btn-studio-save">Yadda saxla</button>
         </div>
@@ -988,12 +1083,42 @@
     </div>
   </div>
 
+  <dialog id="studioAnalytics" class="studio-analytics" aria-labelledby="analyticsTitle">
+    <header class="analytics-header">
+      <div><h2 id="analyticsTitle">Statistika</h2><p>Profilin baxışları və düymə klikləri</p></div>
+      <label><span>Tarix aralığı</span><select id="analyticsDays" class="studio-input"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="90">Son 90 gün</option></select></label>
+      <form method="dialog"><button class="close-btn" aria-label="Statistikanı bağla">×</button></form>
+    </header>
+    <div class="analytics-body" id="analyticsContent" aria-live="polite"></div>
+  </dialog>
+  <dialog id="formsTemplates" class="forms-templates" aria-labelledby="formTemplateHeading">
+    <div class="forms-template-page">
+      <header class="forms-template-header">
+        <form method="dialog"><button class="bottom-util-btn">Redaktora qayıt</button></form>
+        <div><h2 id="formTemplateHeading">Yeni forma</h2><p>Şablon seçin və ya formanı sıfırdan yaradın.</p></div>
+        <button type="button" id="formsInboxBtn" class="bottom-util-btn">Cavablar</button>
+      </header>
+      <div id="formTemplateList" class="forms-template-list"></div>
+    </div>
+  </dialog>
+  <dialog id="studioSearch" class="studio-search" aria-label="Dashboard axtarışı">
+    <div class="command-search-bar">
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      <input id="commandSearchInput" type="search" role="combobox" autocomplete="off" aria-expanded="true" aria-controls="commandResults" aria-label="Dashboardda axtar" placeholder="Blokları, bölmələri, ayarları və əməliyyatları axtar…">
+      <form method="dialog"><button class="command-escape" aria-label="Axtarışı bağla">Esc</button></form>
+    </div>
+    <div class="command-scroll">
+      <div class="command-suggestions" id="commandSuggestions"><span>Sına</span><button type="button" data-query="bio">bio</button><button type="button" data-query="link">link</button></div>
+      <div id="commandResults" role="listbox" aria-label="Axtarış nəticələri"></div>
+    </div>
+    <footer class="command-footer"><span><kbd>Ctrl K</kbd> Aç</span><span><kbd>↑ ↓</kbd> Keç</span><span><kbd>Enter</kbd> Seç</span></footer>
+  </dialog>
   <dialog id="studioLibrary" class="studio-library" aria-labelledby="libraryTitle">
     <header><h2 id="libraryTitle"></h2><form method="dialog"><button class="close-btn" aria-label="Bağla">×</button></form></header>
     <div id="libraryItems"></div>
   </dialog>
   <div id="toast" class="toast" role="status">Dəyişikliklər saxlanıldı!</div>
 
-  <script type="module" src="dashboard.js"></script>
+  <script type="module" src="/dashboard.js"></script>
 </body>
 </html>

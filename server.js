@@ -1,4 +1,9 @@
-import { renderUserProfile, readObject } from './public/profile-renderer.js';
+import { normalizeUrlBlock, normalizeUrlStyles, isUrlBlockVisible, normalizeImageBlock } from "./public/url-block-settings.js";
+import { getInstagramFeed } from "./instagram-feed.js";
+import { instagramUsername } from "./public/instagram-profile.js";
+import { writeFile } from "node:fs/promises";
+import { normalizeFields, fieldLimitForType } from "./public/form-fields.js";
+import { renderUserProfile, renderImageContent, readObject } from './public/profile-renderer.js';
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { extname, resolve, dirname } from 'node:path';
@@ -11,19 +16,17 @@ const __dirname = dirname(__filename);
 const publicRoot = new URL('./public/', import.meta.url);
 
 // Google OAuth Credentials
-const DEFAULT_CLIENT_ID = ['586889226172', 'n9bdmb48kna3fbnmcb5fgibmdhqor79q'].join('-') + '.' + ['apps', 'googleusercontent', 'com'].join('.');
-const DEFAULT_CLIENT_SECRET = ['GOCSPX', 'x6VGY6Rod3Mdui3HFStWfhn4ahyq'].join('-');
 
-let GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
-let GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || DEFAULT_CLIENT_SECRET;
+let GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
+let GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 
 try {
   const secretPath = resolve(__dirname, 'google_client_secret.json');
   if (existsSync(secretPath)) {
     const raw = JSON.parse(readFileSync(secretPath, 'utf-8'));
     const cfg = raw.web || raw.installed || {};
-    GOOGLE_CLIENT_ID = cfg.client_id || GOOGLE_CLIENT_ID;
-    GOOGLE_CLIENT_SECRET = cfg.client_secret || GOOGLE_CLIENT_SECRET;
+    GOOGLE_CLIENT_ID ||= cfg.client_id || "";
+    GOOGLE_CLIENT_SECRET ||= cfg.client_secret || "";
   }
 } catch (err) {
   console.warn('Google client secret file check error:', err.message);
@@ -76,6 +79,24 @@ db.exec(`
     PRIMARY KEY (user_id, day)
   );
 
+  CREATE TABLE IF NOT EXISTS profile_visitors (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    visitor TEXT NOT NULL,
+    PRIMARY KEY (user_id, day, visitor)
+  );
+
+  CREATE TABLE IF NOT EXISTS profile_clicks (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    visitor TEXT NOT NULL,
+    link_id INTEGER NOT NULL,
+    action INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    total INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (user_id, day, visitor, link_id, action)
+  );
+
   CREATE TABLE IF NOT EXISTS form_submissions (
     id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -105,9 +126,103 @@ try { db.exec("ALTER TABLE profiles ADD COLUMN design TEXT DEFAULT '{}';"); } ca
 try { db.exec("ALTER TABLE profiles ADD COLUMN published TEXT;"); } catch {}
 try { db.exec("ALTER TABLE links ADD COLUMN deleted_at TEXT;"); } catch {}
 
+try { db.exec("ALTER TABLE form_submissions ADD COLUMN answers TEXT DEFAULT '{}';"); } catch {}
+try { db.exec("ALTER TABLE form_submissions ADD COLUMN kind TEXT;"); } catch {}
+
+try { db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT;"); } catch {}
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS user_google_subject ON users(google_sub) WHERE google_sub IS NOT NULL");
+
 const getProfile = db.prepare("SELECT * FROM profiles WHERE user_id = ?");
 const getLinks = db.prepare("SELECT * FROM links WHERE user_id = ? ORDER BY position, id");
 const recordPublication = db.prepare("UPDATE profiles SET published = ? WHERE user_id = ?");
+
+function blockSettingsKey(type) {
+  if (type === "image") return "imageBlock";
+  if (["url", "link"].includes(type)) return "urlBlock";
+}
+
+function blockSettings(link) {
+  const key = blockSettingsKey(link?.type);
+  return key ? readObject(link.extra_data)[key] : null;
+}
+
+function editorLink(link) {
+  const config = blockSettings(link);
+  if (!config?.passwordHash) return link;
+  const { passwordHash, ...publicSettings } = config;
+  const key = blockSettingsKey(link.type);
+  return { ...link, extra_data: JSON.stringify({ ...readObject(link.extra_data), [key]: { ...publicSettings, hasPassword: true } }) };
+}
+
+function saveLinkExtra(type, raw, password, previous) {
+  const extra = { ...readObject(raw) };
+  const key = blockSettingsKey(type);
+  for (const field of ["urlBlock", "imageBlock"]) if (field !== key) delete extra[field];
+  if (!key) return JSON.stringify(extra);
+  const previousConfig = blockSettingsKey(previous?.type) === key ? blockSettings(previous) : null;
+  if (!extra[key]) {
+    if (previousConfig) extra[key] = previousConfig;
+    return JSON.stringify(extra);
+  }
+  const settings = type === "image" ? normalizeImageBlock(extra[key]) : normalizeUrlBlock(extra[key]);
+  if (settings.gate === "password") {
+    if (typeof password === "string" && password.length >= 6 && password.length <= 128) settings.passwordHash = hashPassword(password);
+    else if (!password && previousConfig?.passwordHash) settings.passwordHash = previousConfig.passwordHash;
+    else throw new Error("Giriş şərti üçün 6–128 simvolluq parol daxil edin.");
+  }
+  extra[key] = settings;
+  return JSON.stringify(extra);
+}
+
+function linkStyleChanges(type, urlStyles, imageStyles) {
+  const styles = type === "image" ? imageStyles : blockSettingsKey(type) === "urlBlock" ? urlStyles : null;
+  return styles ? { [type === "image" ? "imageBlockStyles" : "urlBlockStyles"]: normalizeUrlStyles(styles) } : null;
+}
+
+function mutateLink(user, styleChanges, change) {
+  db.exec("BEGIN");
+  try {
+    preservePublicPage(user);
+    const result = change();
+    if (styleChanges && result.changes) saveProfile(user, { design: styleChanges });
+    db.exec("COMMIT");
+    return result;
+  } catch (err) { db.exec("ROLLBACK"); throw err; }
+}
+
+const gateAttempts = new Map();
+function allowGateAttempt(key) {
+  const now = Date.now();
+  let entry = gateAttempts.get(key);
+  if (!entry || entry.until < now) {
+    if (gateAttempts.size >= 2048) gateAttempts.delete(gateAttempts.keys().next().value);
+    entry = { until: now + 60000, count: 0 };
+    gateAttempts.set(key, entry);
+  }
+  return ++entry.count <= 10;
+}
+
+const countLinkClicks = db.prepare("SELECT link_id, SUM(total) AS total FROM profile_clicks WHERE user_id = ? GROUP BY link_id");
+function clickTotals(userId) {
+  return Object.fromEntries(countLinkClicks.all(userId).map(item => [item.link_id, item.total]));
+}
+
+function publicBlock(user, id) {
+  const profile = user && getProfile.get(user.id);
+  if (!profile || profile.published === "") return;
+  const links = profile.published ? JSON.parse(profile.published).links : getLinks.all(user.id);
+  return links.find(link => link.id === Number(id) && link.active && !link.deleted_at);
+}
+
+function recordLinkClick(user, request, id, action, label) {
+  const visitor = parseCookies(request.headers.cookie).links_visitor;
+  if (!/^[a-f0-9]{32}$/.test(visitor || "") || getUserFromRequest(request)?.id === user.id) return;
+  db.prepare(`
+    INSERT INTO profile_clicks (user_id, day, visitor, link_id, action, label)
+    VALUES (?, date('now'), ?, ?, ?, ?)
+    ON CONFLICT(user_id, day, visitor, link_id, action) DO UPDATE SET total = total + 1, label = excluded.label
+  `).run(user.id, visitor, Number(id), action, label.trim().slice(0, 120));
+}
 
 function pageSnapshot(user, profile, links) {
   const { published, updated_at, ...page } = profile;
@@ -156,7 +271,7 @@ function hashPassword(password) {
 }
 
 function verifyPassword(password, stored) {
-  if (!stored || !stored.includes(':')) return false;
+  if (typeof password !== "string" || !/^[a-f0-9]{32}:[a-f0-9]{128}$/i.test(stored || "")) return false;
   const [salt, key] = stored.split(':');
   const keyBuffer = Buffer.from(key, 'hex');
   const derived = scryptSync(password, salt, 64);
@@ -168,9 +283,28 @@ function parseCookies(cookieHeader) {
   if (!cookieHeader) return cookies;
   for (const part of cookieHeader.split(';')) {
     const [k, v] = part.trim().split('=');
-    if (k && v) cookies[k] = decodeURIComponent(v);
+    if (k && v) { try { cookies[k] = decodeURIComponent(v); } catch {} }
   }
   return cookies;
+}
+
+function authCookie(request, name, value, lifetime) {
+  const secure = request.socket.encrypted || String(request.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
+  return name + "=" + value + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + lifetime + (secure ? "; Secure" : "");
+}
+
+function googleRedirect(page) {
+  return process.env.GOOGLE_REDIRECT_URI || "https://links.wwa.az/" + page;
+}
+
+function googleFailure(response, page, message, cleared) {
+  return response.writeHead(302, { Location: "/" + page + "?error=" + encodeURIComponent(message), "Cache-Control": "no-store",
+    ...(cleared ? { "Set-Cookie": cleared } : {}) }).end();
+}
+
+function isProfileHandle(handle) {
+  return /^[a-z0-9][a-z0-9._-]{1,39}$/.test(handle) && !["api", "i", "index", "dashboard", "login", "signup", "register", "assets", "docs", "media"].includes(handle)
+    && !/\.(css|js|html|png|jpg|webp|gif|jpeg|ttf|svg)$/.test(handle) && !files.has("/" + handle);
 }
 
 function getUserFromRequest(req) {
@@ -253,40 +387,43 @@ for (const [route, file] of Array.from(files.entries())) {
   }
 }
 
-async function signinGoogleUser(email, name, picture) {
-  if (!email) throw new Error('Google email tapılmadı.');
+function signinGoogleUser({ email, name, picture, sub, email_verified: verified, hd }) {
+  if (!verified || typeof sub !== "string" || typeof email !== "string" || !email.includes("@")) throw new Error("Google identity unavailable");
   const cleanEmail = email.trim().toLowerCase();
-  let user = db.prepare('SELECT id, handle, name, email FROM users WHERE email = ?').get(cleanEmail);
-  let userId = user ? user.id : null;
+  let user = db.prepare("SELECT id FROM users WHERE google_sub = ?").get(sub);
+  if (!user) {
+    const previous = db.prepare("SELECT id, google_sub FROM users WHERE email = ?").get(cleanEmail);
+    if (previous) {
+      if (previous.google_sub || (!cleanEmail.endsWith("@gmail.com") && !hd)) throw new Error("Google identity cannot be linked");
+      db.prepare("UPDATE users SET google_sub = ? WHERE id = ?").run(sub, previous.id);
+      user = previous;
+    }
+  }
+  let userId = user?.id;
 
   if (!user) {
-    let baseHandle = cleanEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'user';
+    const username = cleanEmail.split('@')[0].replace(/[^a-z0-9._-]/g, '').replace(/^[^a-z0-9]+/, '').slice(0, 32);
+    const baseHandle = username.length >= 2 ? username : 'user';
     let candidateHandle = baseHandle;
     let suffix = 1;
-    while (db.prepare('SELECT id FROM users WHERE handle = ?').get(candidateHandle)) {
+    while (!isProfileHandle(candidateHandle) || db.prepare('SELECT id FROM users WHERE handle = ?').get(candidateHandle)) {
       candidateHandle = `${baseHandle}${suffix++}`;
     }
 
     const randomPassword = randomBytes(32).toString('hex');
-    const insertUser = db.prepare('INSERT INTO users (handle, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
+    const insertUser = db.prepare('INSERT INTO users (handle, name, email, password_hash, google_sub) VALUES (?, ?, ?, ?, ?)').run(
       candidateHandle,
       name || 'İstifadəçi',
       cleanEmail,
-      hashPassword(randomPassword)
+      hashPassword(randomPassword),
+      sub
     );
     userId = Number(insertUser.lastInsertRowid);
 
     db.prepare(`
       INSERT INTO profiles (user_id, bio, avatar, theme, socials, published)
       VALUES (?, 'Google ilə daxil olmuş istifadəçi ⚡', ?, 'sky', '{}', '')
-    `).run(userId, picture || '/assets/avatar-donika.parker.jpg');
-
-    db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(
-      userId,
-      'Mənim Vebsaytım',
-      'https://google.com',
-      '🌐'
-    );
+    `).run(userId, picture || '');
   }
 
   const token = randomBytes(32).toString('hex');
@@ -296,6 +433,26 @@ async function signinGoogleUser(email, name, picture) {
 }
 
 // 5. HTTP Server Request Handler
+const maxImageSize = 8 * 1024 * 1024;
+
+async function storeImage(buffer) {
+  if (buffer.length > maxImageSize) return "";
+  const header = buffer.subarray(0, 12);
+  const extension = header.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) ? "png"
+    : header.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex")) ? "jpg"
+    : /^GIF8[79]a/.test(header.toString("ascii")) ? "gif"
+    : header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WEBP" ? "webp" : "";
+  if (!extension) return "";
+  const file = randomBytes(24).toString("hex") + "." + extension;
+  const directory = resolve(dataDir, "images");
+  mkdirSync(directory, { recursive: true });
+  await writeFile(resolve(directory, file), buffer, { flag: "wx" });
+  return "/media/image/" + file;
+}
+
+const imageGenerationHandles = new Set((process.env.OPENAI_IMAGE_ALLOWED_HANDLES || "").toLowerCase().split(",").map(handle => handle.trim()).filter(Boolean));
+const imageGenerationPending = new Set();
+
 const server = createServer(async (request, response) => {
   const urlObj = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
   const pathname = urlObj.pathname;
@@ -317,149 +474,69 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  // --- Google OAuth Start ---
-  if ((pathname === '/i/auth/google' || pathname === '/api/auth/google') && method === 'GET') {
-    const from = urlObj.searchParams.get('from') || 'login';
-    const redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://links.wwa.az/${from === 'signup' ? 'signup' : 'login'}`;
-    const state = randomBytes(16).toString('hex');
-    const authUrl = `https://accounts.google.com/o/oauth2/auth?client_id=${encodeURIComponent(GOOGLE_CLIENT_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=openid%20email%20profile&state=${state}&prompt=select_account`;
-    
-    response.writeHead(302, {
-      'Location': authUrl,
-      'Set-Cookie': `google_oauth_state=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600`
-    });
-    response.end();
-    return;
+  if (pathname === "/api/auth/options" && method === "GET") {
+    return json(response, 200, { google: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) });
   }
 
-  // --- Google OAuth Callback (handles /login?code=..., /signup?code=..., /i/auth/google/callback?code=...) ---
-  if ((['/login', '/signup', '/i/auth/google/callback', '/api/auth/google/callback'].includes(pathname)) && urlObj.searchParams.has('code') && method === 'GET') {
-    const code = urlObj.searchParams.get('code');
-    const host = request.headers['x-forwarded-host'] || request.headers.host || 'localhost:3000';
-    const proto = request.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
+  const authStart = ["/i/auth/google", "/api/auth/google"].includes(pathname);
+  const authCallbacks = ["/login", "/signup", "/i/auth/google/callback", "/api/auth/google/callback"];
+  if (method === "GET" && authStart) {
+    const from = urlObj.searchParams.get("from") === "signup" ? "signup" : "login";
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) return googleFailure(response, from, "Google ilə giriş hazırda aktiv deyil.");
+    const state = randomBytes(16).toString("hex");
+    const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    authUrl.search = new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: googleRedirect(from), response_type: "code", scope: "openid email profile", state, prompt: "select_account" });
+    return response.writeHead(302, { Location: authUrl.href, "Cache-Control": "no-store",
+      "Set-Cookie": authCookie(request, "google_oauth_state", state + "." + from, 600) }).end();
+  }
 
-    let redirectUri = process.env.GOOGLE_REDIRECT_URI || `https://links.wwa.az${pathname === '/signup' ? '/signup' : '/login'}`;
-
+  if (method === "GET" && authCallbacks.includes(pathname) && (urlObj.searchParams.has("code") || (urlObj.searchParams.has("state") && urlObj.searchParams.has("error")))) {
+    const [stored, page] = (parseCookies(request.headers.cookie).google_oauth_state || "").split(".");
+    const from = page === "signup" ? "signup" : "login";
+    const cleared = authCookie(request, "google_oauth_state", "", 0);
+    if (!stored || stored !== urlObj.searchParams.get("state") || !urlObj.searchParams.has("code") || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+      return googleFailure(response, from, "Google ilə giriş tamamlanmadı. Yenidən cəhd edin.", cleared);
+    }
     try {
-      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          code,
-          client_id: GOOGLE_CLIENT_ID,
-          client_secret: GOOGLE_CLIENT_SECRET,
-          redirect_uri: redirectUri,
-          grant_type: 'authorization_code'
-        })
+      const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST", signal: AbortSignal.timeout(12000),
+        body: new URLSearchParams({ code: urlObj.searchParams.get("code"), client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET, redirect_uri: googleRedirect(from), grant_type: "authorization_code" })
       });
-      const tokenData = await tokenRes.json();
-      if (!tokenData.access_token) {
-        throw new Error('Google token alınmadı: ' + JSON.stringify(tokenData));
-      }
-
-      const userinfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { 'Authorization': `Bearer ${tokenData.access_token}` }
+      const credentials = await tokenResponse.json();
+      if (!tokenResponse.ok || !credentials.access_token) throw new Error("Google token unavailable");
+      const identity = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+        headers: { Authorization: "Bearer " + credentials.access_token }, signal: AbortSignal.timeout(12000)
       });
-      const googleUser = await userinfoRes.json();
-      const token = await signinGoogleUser(googleUser.email, googleUser.name, googleUser.picture);
-
-      response.writeHead(302, {
-        'Location': '/dashboard',
-        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
-      });
-      response.end();
-      return;
-    } catch (err) {
-      console.error('Google callback error:', err);
-      response.writeHead(302, {
-        'Location': '/login?error=' + encodeURIComponent('Google ilə daxil olarkən xəta: ' + err.message)
-      });
-      response.end();
-      return;
-    }
-  }
-
-  // --- Google One-Tap / JWT Credential Login ---
-  if (pathname === '/api/auth/google/credential' && method === 'POST') {
-    try {
-      const { credential } = await readJsonBody(request);
-      if (!credential) {
-        json(response, 400, { error: 'Credential daxil edilməyib.' });
-        return;
-      }
-      const parts = credential.split('.');
-      if (parts.length !== 3) {
-        json(response, 400, { error: 'Yanlış JWT formatı.' });
-        return;
-      }
-      const payloadBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      const googleUser = JSON.parse(Buffer.from(payloadBase64, 'base64').toString('utf-8'));
-      const token = await signinGoogleUser(googleUser.email, googleUser.name, googleUser.picture);
-
-      json(response, 200, { success: true }, {
-        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
-      });
-    } catch (err) {
-      console.error('Google credential login error:', err);
-      json(response, 500, { error: err.message });
-    }
-    return;
-  }
-
-  // --- Google Demo / Instant Test Login ---
-  if (pathname === '/i/auth/google/demo' && method === 'GET') {
-    const demoEmail = 'google.creator@gmail.com';
-    let user = db.prepare('SELECT id, handle, name, email FROM users WHERE email = ?').get(demoEmail);
-    let userId = user ? user.id : null;
-
-    if (!user) {
-      let handle = 'google.creator';
-      let suffix = 1;
-      while (db.prepare('SELECT id FROM users WHERE handle = ?').get(handle)) {
-        handle = `google.creator${suffix++}`;
-      }
-      const ins = db.prepare('INSERT INTO users (handle, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
-        handle,
-        'Google İstifadəçisi',
-        demoEmail,
-        hashPassword(randomBytes(16).toString('hex'))
-      );
-      userId = Number(ins.lastInsertRowid);
-      db.prepare(`INSERT INTO profiles (user_id, bio, avatar, theme, socials) VALUES (?, 'Google ilə avtorizasiya olunmuş istifadəçi ⚡', '/assets/avatar-katiedoble.jpg', 'sky', '{}')`).run(userId);
-      db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(userId, 'Google Hesabım', 'https://google.com', '🌐');
-    }
-
-    const token = randomBytes(32).toString('hex');
-    const expiresAt = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
-    db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
-
-    response.writeHead(302, {
-      'Location': '/dashboard',
-      'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
-    });
-    response.end();
-    return;
+      if (!identity.ok) throw new Error("Google identity unavailable");
+      const token = signinGoogleUser(await identity.json());
+      return response.writeHead(302, { Location: "/dashboard", "Cache-Control": "no-store",
+        "Set-Cookie": [cleared, authCookie(request, "session_token", token, 2592000)] }).end();
+    } catch { return googleFailure(response, from, "Google ilə daxil olmaq mümkün olmadı. E-poçt və şifrə ilə girişi yoxlayın.", cleared); }
   }
 
   // POST /api/auth/register
   if (pathname === '/api/auth/register' && method === 'POST') {
     try {
       const { handle, name, email, password } = await readJsonBody(request);
-      if (!handle || !name || !email || !password) {
+      if (![handle, name, email, password].every(value => typeof value === 'string' && value.trim())) {
         json(response, 400, { error: 'Bütün sahələri doldurun.' });
         return;
       }
-      const cleanHandle = handle.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
-      if (cleanHandle.length < 2 || cleanHandle.length > 40) {
+      const cleanHandle = handle.trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9._-]{1,39}$/.test(cleanHandle)) {
         json(response, 400, { error: 'İstifadəçi adı (handle) 2 ilə 40 simvol arası olmalıdır.' });
         return;
       }
-      if (['api', 'dashboard', 'login', 'signup', 'register', 'assets', 'docs', 'profile.css', 'style.css', 'app.js'].includes(cleanHandle)) {
+      if (!isProfileHandle(cleanHandle)) {
         json(response, 400, { error: 'Bu istifadəçi adı sistem üçün rezerv olunub.' });
         return;
       }
-      if (password.length < 6) {
-        json(response, 400, { error: 'Şifrə ən azı 6 simvoldan ibarət olmalıdır.' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length > 254 || name.trim().length > 120) {
+        return json(response, 400, { error: 'Adı və e-poçt ünvanını yoxlayın.' });
+      }
+      if (password.length < 6 || password.length > 128) {
+        json(response, 400, { error: 'Şifrə 6–128 simvol arasında olmalıdır.' });
         return;
       }
 
@@ -479,19 +556,7 @@ const server = createServer(async (request, response) => {
       );
       const userId = Number(userRes.lastInsertRowid);
 
-      // Create initial profile
-      db.prepare(`
-        INSERT INTO profiles (user_id, bio, avatar, theme, socials, published)
-        VALUES (?, ?, ?, 'lavender', '{}', '')
-      `).run(userId, 'Xoş gəlmisiniz! Bu mənim şəxsi link səhifəmdir.', '/assets/avatar-donika.parker.jpg');
-
-      // Add default link
-      db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(
-        userId,
-        'Mənim Vebsaytım',
-        'https://google.com',
-        '🌐'
-      );
+      db.prepare("INSERT INTO profiles (user_id, published) VALUES (?, ?)").run(userId, "");
 
       // Create session
       const token = randomBytes(32).toString('hex');
@@ -502,11 +567,10 @@ const server = createServer(async (request, response) => {
         success: true,
         user: { id: userId, handle: cleanHandle, name: name.trim(), email: email.trim().toLowerCase() }
       }, {
-        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+        'Set-Cookie': authCookie(request, "session_token", token, 2592000)
       });
     } catch (err) {
-      console.error('Register error:', err);
-      json(response, 500, { error: 'Qeydiyyat zamanı xəta baş verdi: ' + err.message });
+      json(response, 500, { error: "Qeydiyyat tamamlanmadı. Yenidən cəhd edin." });
     }
     return;
   }
@@ -515,7 +579,7 @@ const server = createServer(async (request, response) => {
   if (pathname === '/api/auth/login' && method === 'POST') {
     try {
       const { login: identifier, password } = await readJsonBody(request);
-      if (!identifier || !password) {
+      if (typeof identifier !== 'string' || !identifier.trim() || typeof password !== 'string' || !password || password.length > 128) {
         json(response, 400, { error: 'İstifadəçi adı/email və şifrəni daxil edin.' });
         return;
       }
@@ -534,7 +598,7 @@ const server = createServer(async (request, response) => {
         success: true,
         user: { id: user.id, handle: user.handle, name: user.name, email: user.email }
       }, {
-        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+        'Set-Cookie': authCookie(request, "session_token", token, 2592000)
       });
     } catch (err) {
       console.error('Login error:', err);
@@ -550,7 +614,7 @@ const server = createServer(async (request, response) => {
       db.prepare('DELETE FROM sessions WHERE token = ?').run(cookies.session_token);
     }
     json(response, 200, { success: true }, {
-      'Set-Cookie': 'session_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT'
+      'Set-Cookie': authCookie(request, "session_token", "", 0)
     });
     return;
   }
@@ -566,6 +630,110 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (pathname === "/api/user/instagram" && method === "GET") {
+    if (!getUserFromRequest(request)) return json(response, 401, { error: "Giriş tələb olunur." });
+    const feed = await getInstagramFeed(urlObj.searchParams.get("profile"));
+    return json(response, 200, feed);
+  }
+
+  if (pathname === "/api/user/images/generate" && method === "POST") {
+    const user = getUserFromRequest(request);
+    if (!user) return json(response, 401, { error: "Giriş tələb olunur." });
+    const key = process.env.OPENAI_API_KEY;
+    if (!key || !imageGenerationHandles.has(user.handle.toLowerCase())) return json(response, 503, { error: "Bu hesab üçün AI şəkil yaratma aktiv deyil." });
+    if (imageGenerationPending.has(user.id)) return json(response, 429, { error: "Əvvəlki şəkil hələ hazırlanır." });
+    imageGenerationPending.add(user.id);
+    try {
+      const { prompt } = await readJsonBody(request);
+      if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000) return json(response, 400, { error: "Şəkli 2000 simvola qədər təsvir edin." });
+      const generated = await fetch("https://api.openai.com/v1/images/generations", {
+        method: "POST", signal: AbortSignal.timeout(100000),
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-sunburst", prompt: prompt.trim(), size: "1024x1024", output_format: "png" })
+      });
+      if (!generated.ok) return json(response, 502, { error: "AI xidməti şəkli yarada bilmədi." });
+      const data = await generated.json();
+      const content = data.data?.[0]?.b64_json;
+      const url = typeof content === "string" && content.length <= Math.ceil(maxImageSize / 3) * 4 ? await storeImage(Buffer.from(content, "base64")) : "";
+      if (!url) return json(response, 502, { error: "AI xidməti etibarlı şəkil qaytarmadı." });
+      return json(response, 201, { url });
+    } catch { return json(response, 502, { error: "Şəkil yaradıla bilmədi." }); }
+    finally { imageGenerationPending.delete(user.id); }
+  }
+
+  if (pathname === "/api/user/images" && method === "POST") {
+    if (!getUserFromRequest(request)) return json(response, 401, { error: "Giriş tələb olunur." });
+    if (Number(request.headers["content-length"]) > maxImageSize) return json(response, 413, { error: "Şəkil 8 MB-dan böyükdür." });
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of request) {
+        size += chunk.length;
+        if (size > maxImageSize) {
+          json(response, 413, { error: "Şəkil 8 MB-dan böyükdür." });
+          break;
+        }
+        chunks.push(chunk);
+      }
+      if (size > maxImageSize) return;
+      const buffer = Buffer.concat(chunks);
+      const url = await storeImage(buffer);
+      if (!url) return json(response, 415, { error: "JPEG, PNG, GIF və ya WebP şəkli seçin." });
+      return json(response, 201, { url });
+    } catch { return json(response, 500, { error: "Şəkil yüklənmədi." }); }
+  }
+
+  const imageRoute = pathname.match(/^\/media\/image\/([a-f0-9]{48}\.(png|jpg|gif|webp))$/);
+  if (imageRoute && ["GET", "HEAD"].includes(method)) {
+    let data;
+    try { data = readFileSync(resolve(dataDir, "images", imageRoute[1])); }
+    catch { return response.writeHead(404).end(); }
+    response.writeHead(200, { "Content-Type": "image/" + (imageRoute[2] === "jpg" ? "jpeg" : imageRoute[2]),
+      "X-Content-Type-Options": "nosniff", "Content-Length": data.length, "Cache-Control": "public, max-age=31536000, immutable" });
+    return response.end(method === "HEAD" ? undefined : data);
+  }
+
+  const unlockRoute = pathname.match(/^\/api\/public\/([a-z0-9._-]+)\/unlock\/(\d+)$/);
+  if (unlockRoute && method === "POST") {
+    const [, handle, id] = unlockRoute;
+    const owner = db.prepare("SELECT id FROM users WHERE handle = ?").get(handle);
+    const block = publicBlock(owner, id);
+    const gate = blockSettings(block);
+    const imageContent = block?.type === "image" ? renderImageContent(block) : null;
+    const hasDestination = block?.type === "image" ? Boolean(imageContent) : /^https?:\/\//i.test(block?.url || "");
+    if (!gate || gate.gate === "none" || !isUrlBlockVisible(gate) || !hasDestination) return json(response, 404, { error: "Keçid hazırda açıq deyil." });
+    if (!allowGateAttempt(handle + ":" + id + ":" + request.socket.remoteAddress)) return json(response, 429, { error: "Bir dəqiqə sonra yenidən yoxlayın." });
+    try {
+      const data = await readJsonBody(request);
+      if (gate.gate === "password") {
+        if (typeof data.password !== "string" || data.password.length > 128 || !verifyPassword(data.password, gate.passwordHash)) {
+          return json(response, 403, { error: "Parol səhvdir." });
+        }
+      } else {
+        const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
+        if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(response, 400, { error: "E-poçt ünvanını yoxlayın." });
+        db.prepare("INSERT INTO form_submissions (user_id, link_id, email, kind) VALUES (?, ?, ?, ?)").run(owner.id, block.id, email, "collect_emails");
+      }
+      recordLinkClick(owner, request, block.id, 0, block.title || "URL");
+      return json(response, 200, imageContent ? { imageContent } : { url: block.url }, { "Cache-Control": "no-store" });
+    } catch { return json(response, 400, { error: "Keçid açıla bilmədi." }); }
+  }
+
+  const clickRoute = pathname.match(/^\/api\/public\/([a-z0-9._-]+)\/clicks\/(\d+)$/);
+  if (clickRoute && method === "POST") {
+    const [, handle, id] = clickRoute;
+    const owner = db.prepare("SELECT id FROM users WHERE handle = ?").get(handle);
+    const block = publicBlock(owner, id);
+    const config = blockSettings(block);
+    if (!block || (config && (config.gate !== "none" || config.disableClick || !isUrlBlockVisible(config)))) return response.writeHead(204).end();
+    try {
+      const { action, label } = await readJsonBody(request);
+      if (!Number.isInteger(action) || action < 0 || action > 100 || typeof label !== "string") return response.writeHead(400).end();
+      recordLinkClick(owner, request, id, action, label);
+      return response.writeHead(204).end();
+    } catch { return response.writeHead(400).end(); }
+  }
+
   const formRoute = pathname.match(/^\/api\/public\/([a-z0-9._-]+)\/forms\/(\d+)$/);
   if (formRoute && method === 'POST') {
     const [, handle, linkId] = formRoute;
@@ -577,14 +745,28 @@ const server = createServer(async (request, response) => {
     if (!block || !['form', 'collect_emails'].includes(block.type)) return json(response, 404, { error: 'Forma tapılmadı.' });
     try {
       const data = await readJsonBody(request);
-      const email = String(data.email || '').trim().slice(0, 254);
-      const name = String(data.name || '').trim().slice(0, 120);
-      const message = String(data.message || '').trim().slice(0, 3000);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (block.type === 'form' && (!name || !message))) {
-        return json(response, 400, { error: 'Formanın sahələrini yoxlayın.' });
+      const fields = block.type === "form" ? normalizeFields(readObject(block.extra_data).fields) : [];
+      const answers = [];
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const email = fields.length ? "" : String(data.email || "").trim().slice(0, 254);
+      const name = fields.length || block.type !== "form" ? "" : String(data.name || "").trim().slice(0, 120);
+      const message = fields.length || block.type !== "form" ? "" : String(data.message || "").trim().slice(0, 3000);
+      if (!fields.length && (!emailPattern.test(email) || (block.type === "form" && (!name || !message)))) {
+        return json(response, 400, { error: "Formanın sahələrini yoxlayın." });
       }
-      db.prepare('INSERT INTO form_submissions (user_id, link_id, email, name, message) VALUES (?, ?, ?, ?, ?)')
-        .run(owner.id, block.id, email, block.type === 'form' ? name : '', block.type === 'form' ? message : '');
+      for (const field of fields) {
+        const value = typeof data[field.key] === "string" ? data[field.key].trim() : "";
+        const invalid = (field.required && !value) || value.length > fieldLimitForType(field.type) || (value && (
+          (field.type === "email" && !emailPattern.test(value)) ||
+          (field.type === "rating" && !/^[1-5]$/.test(value)) ||
+          (field.type === "attendance" && !["Bəli", "Xeyr"].includes(value)) ||
+          (field.type === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value))
+        ));
+        if (invalid) return json(response, 400, { error: "Formanın sahələrini yoxlayın." });
+        if (value) answers.push({ label: field.label, value });
+      }
+      db.prepare("INSERT INTO form_submissions (user_id, link_id, email, name, message, answers, kind) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(owner.id, block.id, email, name, message, JSON.stringify(answers), block.type);
       return json(response, 201, { success: true });
     } catch {
       return json(response, 400, { error: 'Forma qəbul edilmədi.' });
@@ -594,19 +776,42 @@ const server = createServer(async (request, response) => {
   if (pathname === '/api/user/analytics' && method === 'GET') {
     const user = getUserFromRequest(request);
     if (!user) return json(response, 401, { error: 'Giriş tələb olunur.' });
-    const views = db.prepare('SELECT COALESCE(SUM(total), 0) AS total FROM profile_views WHERE user_id = ?').get(user.id).total;
-    const daily = db.prepare("SELECT day, total FROM profile_views WHERE user_id = ? AND day >= date('now', '-29 days') ORDER BY day DESC").all(user.id);
-    const submissions = db.prepare('SELECT COUNT(*) AS total FROM form_submissions WHERE user_id = ?').get(user.id).total;
-    return json(response, 200, { views, daily, submissions });
+    const requested = Number(urlObj.searchParams.get("days"));
+    const days = [7, 30, 90].includes(requested) ? requested : 30;
+    const since = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+    const daily = db.prepare(`
+      WITH activity AS (
+        SELECT day FROM profile_views WHERE user_id = ? AND day >= ?
+        UNION SELECT day FROM profile_clicks WHERE user_id = ? AND day >= ?
+      ), clicks AS (SELECT day, SUM(total) AS total FROM profile_clicks WHERE user_id = ? AND day >= ? GROUP BY day),
+      visitors AS (SELECT day, COUNT(*) AS total FROM profile_visitors WHERE user_id = ? AND day >= ? GROUP BY day)
+      SELECT activity.day, COALESCE(profile_views.total, 0) AS total, COALESCE(clicks.total, 0) AS clicks, COALESCE(visitors.total, 0) AS visitors
+      FROM activity LEFT JOIN profile_views ON profile_views.user_id = ? AND profile_views.day = activity.day
+      LEFT JOIN clicks USING (day) LEFT JOIN visitors USING (day) ORDER BY activity.day
+    `).all(user.id, since, user.id, since, user.id, since, user.id, since, user.id);
+    const views = daily.reduce((sum, day) => sum + day.total, 0);
+    const clicks = daily.reduce((sum, day) => sum + day.clicks, 0);
+    const visitors = db.prepare("SELECT COUNT(DISTINCT visitor) AS total FROM profile_visitors WHERE user_id = ? AND day >= ?").get(user.id, since).total;
+    const clickingVisitors = db.prepare("SELECT COUNT(DISTINCT visitor) AS total FROM profile_clicks WHERE user_id = ? AND day >= ?").get(user.id, since).total;
+    const convertedVisitors = db.prepare("SELECT COUNT(DISTINCT c.visitor) AS total FROM profile_clicks c WHERE c.user_id = ? AND c.day >= ? AND EXISTS (SELECT 1 FROM profile_visitors v WHERE v.user_id = c.user_id AND v.visitor = c.visitor AND v.day >= ?)").get(user.id, since, since).total;
+    const submissions = db.prepare("SELECT COUNT(*) AS total FROM form_submissions WHERE user_id = ? AND created_at >= ?").get(user.id, since).total;
+    const buttons = db.prepare(`
+      SELECT link_id AS linkId, action, MAX(profile_clicks.label) AS label, COALESCE(MAX(links.title), '') AS title,
+        SUM(profile_clicks.total) AS clicks, COUNT(DISTINCT profile_clicks.visitor) AS visitors
+      FROM profile_clicks LEFT JOIN links ON links.id = profile_clicks.link_id AND links.user_id = profile_clicks.user_id
+      WHERE profile_clicks.user_id = ? AND day >= ?
+      GROUP BY link_id, action ORDER BY clicks DESC, link_id, action
+    `).all(user.id, since);
+    return json(response, 200, { days, since, views, visitors, clicks, clickingVisitors, convertedVisitors, submissions, daily, buttons });
   }
 
   if (pathname === '/api/user/submissions' && method === 'GET') {
     const user = getUserFromRequest(request);
     if (!user) return json(response, 401, { error: 'Giriş tələb olunur.' });
     const view = urlObj.searchParams.get('view');
-    const submissions = db.prepare("SELECT email, name, message FROM form_submissions WHERE user_id = ? AND (? IS NULL OR (message = '') = ?) ORDER BY id DESC LIMIT 100")
-      .all(user.id, view === 'audience' || view === 'forms' ? view : null, view === 'audience' ? 1 : 0);
-    return json(response, 200, { submissions });
+    const submissions = db.prepare("SELECT email, name, message, answers FROM form_submissions WHERE user_id = ? AND (? IS NULL OR COALESCE(kind, CASE WHEN message = '' THEN 'collect_emails' ELSE 'form' END) = ?) ORDER BY id DESC LIMIT 100")
+      .all(user.id, view === 'audience' || view === 'forms' ? view : null, view === 'audience' ? 'collect_emails' : 'form');
+    return json(response, 200, { submissions: submissions.map(row => ({ ...row, answers: readObject(row.answers) })) });
   }
 
   // GET /api/user/data (Profile & Links for Dashboard)
@@ -619,8 +824,8 @@ const server = createServer(async (request, response) => {
     const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(user.id) || { bio: '', avatar: '', theme: 'lavender', socials: '{}' };
     const userLinks = db.prepare('SELECT * FROM links WHERE user_id = ? ORDER BY position ASC, id ASC').all(user.id);
     const { published, ...draft } = profile;
-    json(response, 200, { user, profile: draft, links: userLinks.filter(link => !link.deleted_at),
-      deletedLinks: userLinks.filter(link => link.deleted_at), published: published !== "",
+    json(response, 200, { user, profile: draft, links: userLinks.filter(link => !link.deleted_at).map(editorLink), clickTotals: clickTotals(user.id),
+      deletedLinks: userLinks.filter(link => link.deleted_at).map(editorLink), published: published !== "",
       hasUnpublishedChanges: Boolean(published && published !== pageSnapshot(user, profile, userLinks)) });
     return;
   }
@@ -672,34 +877,36 @@ const server = createServer(async (request, response) => {
       return;
     }
     try {
-      const { type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data } = await readJsonBody(request);
+      const { type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data, gatePassword, urlBlockStyles, imageBlockStyles } = await readJsonBody(request);
       const modType = type || 'link';
       // url is only required for clickable items (link, card, embed, banner with click)
       if (modType === 'link' && !url) {
         json(response, 400, { error: 'Keçid (URL) daxil edilməlidir.' });
         return;
       }
-      preservePublicPage(user);
-      const maxPos = db.prepare('SELECT MAX(position) as m FROM links WHERE user_id = ?').get(user.id)?.m ?? -1;
-      const res = db.prepare(`
-        INSERT INTO links (user_id, type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data, position)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        user.id,
-        modType,
-        (title || '').trim(),
-        (url || '').trim(),
-        icon || '🔗',
-        layout || 'BUTTON',
-        thumbnail || '',
-        image_url || '',
-        description || '',
-        grid_size ? parseInt(grid_size, 10) : 1,
-        typeof extra_data === 'string' ? extra_data : JSON.stringify(extra_data || {}),
-        maxPos + 1
-      );
+      const storedExtra = saveLinkExtra(modType, extra_data, gatePassword);
+      const res = mutateLink(user, linkStyleChanges(modType, urlBlockStyles, imageBlockStyles), () => {
+        const maxPos = db.prepare('SELECT MAX(position) as m FROM links WHERE user_id = ?').get(user.id)?.m ?? -1;
+        return db.prepare(`
+          INSERT INTO links (user_id, type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data, position)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          user.id,
+          modType,
+          (title || '').trim(),
+          (url || '').trim(),
+          icon || '🔗',
+          layout || 'BUTTON',
+          thumbnail || '',
+          image_url || '',
+          description || '',
+          grid_size ? parseInt(grid_size, 10) : 1,
+          storedExtra,
+          maxPos + 1
+        );
+      });
       const newLink = db.prepare('SELECT * FROM links WHERE id = ?').get(res.lastInsertRowid);
-      json(response, 201, { success: true, link: newLink });
+      json(response, 201, { success: true, link: editorLink(newLink) });
     } catch (err) {
       json(response, 500, { error: err.message });
     }
@@ -738,9 +945,12 @@ const server = createServer(async (request, response) => {
     }
     const linkId = parseInt(pathname.replace('/api/user/links/', ''), 10);
     try {
-      const { type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data, active, position, restore } = await readJsonBody(request);
-      preservePublicPage(user);
-      db.prepare(`
+      const { type, title, url, icon, layout, thumbnail, image_url, description, grid_size, extra_data, active, position, restore, gatePassword, urlBlockStyles, imageBlockStyles } = await readJsonBody(request);
+      const previous = db.prepare("SELECT * FROM links WHERE user_id = ? AND id = ?").get(user.id, linkId);
+      if (!previous) return json(response, 404, { error: "Blok tapılmadı." });
+      const nextType = type ?? previous.type;
+      const storedExtra = extra_data !== undefined || type !== undefined ? saveLinkExtra(nextType, extra_data ?? previous.extra_data, gatePassword, previous) : null;
+      mutateLink(user, linkStyleChanges(nextType, urlBlockStyles, imageBlockStyles), () => db.prepare(`
         UPDATE links
         SET type = COALESCE(?, type),
             title = COALESCE(?, title),
@@ -766,13 +976,13 @@ const server = createServer(async (request, response) => {
         image_url !== undefined ? image_url : null,
         description !== undefined ? description : null,
         grid_size !== undefined ? grid_size : null,
-        extra_data !== undefined ? (typeof extra_data === 'string' ? extra_data : JSON.stringify(extra_data)) : null,
+        storedExtra,
         active !== undefined ? (active ? 1 : 0) : null,
         position !== undefined ? position : null,
         restore === true ? 1 : 0,
         linkId,
         user.id
-      );
+      ));
 
       json(response, 200, { success: true });
     } catch (err) {
@@ -816,9 +1026,26 @@ const server = createServer(async (request, response) => {
           return response.end("Bu səhifə hələ yayımlanmayıb.");
         }
         const published = !isPreview && draft.published ? JSON.parse(draft.published) : null;
+        const baseLinks = published?.links || getLinks.all(targetUser.id);
+        const totals = baseLinks.some(link => blockSettings(link)?.goal) ? clickTotals(targetUser.id) : {};
+        const renderLinks = await Promise.all(baseLinks.map(async link => {
+          if (blockSettings(link)?.goal) return { ...link, clickTotal: totals[link.id] || 0 };
+          if (link.type !== "instagram" || !link.active || link.deleted_at) return link;
+          const extra = readObject(link.extra_data);
+          if (extra.instagramMode === "manual") return link;
+          const username = instagramUsername(link.url || link.title);
+          if (!username) return link;
+          const feed = await getInstagramFeed(username);
+          return { ...link, instagramPosts: feed.posts };
+        }));
         const html = renderUserProfile(published ? { ...targetUser, name: published.name } : targetUser,
-          published?.profile || draft, published?.links || getLinks.all(targetUser.id), isOwner, isPreview);
+          published?.profile || draft, renderLinks, isOwner, isPreview);
+        let visitorCookie;
         if (method === 'GET' && !isOwner && urlObj.searchParams.get('preview') !== '1') {
+          const existingVisitor = parseCookies(request.headers.cookie).links_visitor;
+          const visitor = /^[a-f0-9]{32}$/.test(existingVisitor || '') ? existingVisitor : randomBytes(16).toString('hex');
+          if (visitor !== existingVisitor) visitorCookie = 'links_visitor=' + visitor + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000';
+          db.prepare("INSERT OR IGNORE INTO profile_visitors (user_id, day, visitor) VALUES (?, date('now'), ?)").run(targetUser.id, visitor);
           db.prepare(`
             INSERT INTO profile_views (user_id, day, total) VALUES (?, date('now'), 1)
             ON CONFLICT(user_id, day) DO UPDATE SET total = total + 1
@@ -829,6 +1056,7 @@ const server = createServer(async (request, response) => {
           'Content-Type': 'text/html; charset=utf-8',
           'Content-Length': buffer.length,
           'Cache-Control': 'no-cache, no-store, must-revalidate',
+          ...(visitorCookie ? { 'Set-Cookie': visitorCookie } : {}),
           'Pragma': 'no-cache',
           'Expires': '0',
           'X-Frame-Options': 'SAMEORIGIN'

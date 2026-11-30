@@ -1,3 +1,8 @@
+import { appearanceColor, appearanceGradient, appearanceImage } from "./profile-appearance.js";
+import { normalizeUrlBlock, normalizeUrlStyles, isUrlBlockVisible, normalizeImageBlock } from "./url-block-settings.js";
+import { instagramUsername, instagramPostUrl } from "./instagram-profile.js";
+import { normalizeFields, fieldLimitForType } from "./form-fields.js";
+
 export function readObject(value) {
   try { return (typeof value === "string" ? JSON.parse(value) : value) || {}; }
   catch { return {}; }
@@ -36,6 +41,10 @@ function getEmbedInfo(url) {
       return { type: "vimeo", embedUrl: embed.href };
     }
   }
+  if (host === "tiktok.com" || host === "m.tiktok.com") {
+    const id = parsed.pathname.match(/^\/(?:@[^/]+\/(?:video|photo)|player\/v1)\/(\d+)\/?$/)?.[1];
+    if (id) return { type: "tiktok", embedUrl: "https://www.tiktok.com/player/v1/" + id };
+  }
   if (host === "soundcloud.com" || host === "on.soundcloud.com") {
     return { type: "soundcloud", embedUrl: "https://w.soundcloud.com/player/?url=" + encodeURIComponent(clean) };
   }
@@ -54,11 +63,143 @@ function getEmbedInfo(url) {
   return null;
 }
 
+function renderFormField(field) {
+  const label = escapeHtml(field.label);
+  const attrs = `name="${field.key}" ${field.required ? "required" : ""}`;
+  const length = fieldLimitForType(field.type);
+  let input;
+  if (field.type === "textarea") input = `<textarea ${attrs} maxlength="${length}" class="form-box-textarea" rows="3"></textarea>`;
+  else if (field.type === "rating") input = `<input ${attrs} type="number" min="1" max="5" step="1" class="form-box-input">`;
+  else if (field.type === "attendance") input = `<select ${attrs} class="form-box-input"><option value="">Seçin</option><option value="Bəli">Bəli</option><option value="Xeyr">Xeyr</option></select>`;
+  else input = `<input ${attrs} type="${field.type}" maxlength="${length}" class="form-box-input">`;
+  return `<label class="custom-form-field"><span>${label}</span>${input}</label>`;
+}
+
+function galleryCard(image, caption, href) {
+  const source = safeUrl(image, "");
+  if (!/^(https?:\/\/|\/)/i.test(source)) return "";
+  const label = escapeHtml(caption || "");
+  const body = `<span class="grid-img-wrap"><img src="${escapeHtml(source)}" alt="${label}" loading="lazy" class="grid-img"></span>
+    ${label ? `<span class="grid-card-caption">${label}</span>` : ""}`;
+  const link = safeUrl(href, source);
+  return `<a href="${escapeHtml(link)}" target="_blank" rel="noopener" class="grid-card">${body}</a>`;
+}
+
+function instagramCard(post, index) {
+  const url = instagramPostUrl(post?.url);
+  if (!url) return "";
+  const image = safeUrl(post.image, "");
+  const label = "Instagram paylaşımı " + (index + 1);
+  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="insta-post" aria-label="${label}">
+    ${image ? `<img src="${escapeHtml(image)}" alt="${label}" loading="lazy" class="insta-photo">` : ""}
+    <span>${label}</span></a>`;
+}
+
+function buttonStyleVars(style) {
+  const vars = [];
+  const cssFields = { background: "bg", color: "text", radius: "radius", border: "border", borderColor: "border-color", spacing: "spacing" };
+  for (const [key, css] of Object.entries(cssFields)) {
+    if (style[key] !== undefined) vars.push("--url-" + css + ":" + style[key] + (typeof style[key] === "number" ? "px" : ""));
+  }
+  if (style.shadow !== undefined || style.shadowStyle) {
+    const opacity = (style.shadow ?? 30) / 100 * .48;
+    vars.push("--url-shadow:" + (opacity ? (style.shadowStyle === "solid" ? "4px 5px 0 " : "0 7px 24px ") + "rgba(0,0,0," + opacity + ")" : "none"));
+  }
+  return vars;
+}
+
+function renderClickGoal(link, config) {
+  const clicks = Number.isFinite(link.clickTotal) ? Math.max(0, link.clickTotal) : 0;
+  return config.goal ? `<div class="url-click-goal"><progress max="${config.goal}" value="${Math.min(config.goal, clicks)}" aria-label="Klik hədəfi"></progress>
+    <span>${clicks} / ${config.goal} klik</span></div>` : "";
+}
+
+function renderUrlButton(link, extra, design, handle, preview) {
+  const config = normalizeUrlBlock(extra.urlBlock);
+  const visible = isUrlBlockVisible(config);
+  if (!visible && !preview) return "";
+  const style = { ...normalizeUrlStyles(design.urlBlockStyles), ...config.style };
+  const vars = buttonStyleVars(style);
+  const image = safeUrl(link.image_url || link.thumbnail, "");
+  const title = escapeHtml(link.title || (config.gate === "none" ? link.url : "Qorunan keçid") || "Keçid");
+  const thumbnail = config.layout !== "simple" && /^(https?:\/\/|\/)/i.test(image) ? `<img src="${escapeHtml(image)}" alt="" loading="lazy" class="url-block-image">` : "";
+  const icon = !thumbnail && link.icon ? `<span class="url-block-icon" aria-hidden="true">${escapeHtml(link.icon)}</span>` : "";
+  const caption = `<span class="url-block-caption"><strong class="link-title">${title}</strong>
+    ${link.description ? `<span class="url-block-description">${escapeHtml(link.description)}</span>` : ""}</span>`;
+  const body = thumbnail + icon + caption;
+  const url = safeUrl(link.url, "");
+  const guarded = config.gate !== "none";
+  const action = guarded ? `<details class="url-block-gate">
+    <summary class="link-card url-block-card">${body}<span class="url-gate-symbol" aria-hidden="true">🔒</span></summary>
+    <form class="url-gate-form" method="post" data-unlock="${preview ? "" : "/api/public/" + handle + "/unlock/" + Number(link.id)}">
+      <label>${config.gate === "password" ? "Parol" : "E-poçt ünvanı"}<input type="${config.gate}" name="${config.gate}" required maxlength="${config.gate === "password" ? "128" : "254"}"></label>
+      <button type="submit">Keçidi aç</button><p role="status"></p>
+    </form></details>` : url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="link-card url-block-card">${body}</a>`
+    : `<div class="link-card url-block-card">${body}</div>`;
+  const goal = renderClickGoal(link, config);
+  return `<div class="url-block-surface" data-layout="${config.layout}" data-align="${config.align}"
+    data-animation="${config.animation}" data-tactile="${style.tactile === true}" style="${vars.join(";")}">
+    ${action}${goal}${visible ? "" : '<p class="url-schedule-note">Bu blok cədvəl üzrə hazırda gizlidir.</p>'}</div>`;
+}
+
+export function renderImageContent(link) {
+  const extra = readObject(link.extra_data);
+  const config = normalizeImageBlock(extra.imageBlock);
+  const images = config.layout === "single" ? [{ image: link.image_url || link.thumbnail, caption: link.title, url: link.url }]
+    : Array.isArray(extra.images) ? extra.images : [];
+  const cards = images.filter(Boolean).map(item => {
+    const source = safeUrl(item.image, "");
+    if (!/^(https?:\/\/|\/)/i.test(source)) return "";
+    const caption = escapeHtml(item.caption || "");
+    const body = `<img class="image-block-photo" src="${escapeHtml(source)}" alt="${caption}" loading="lazy">
+      ${caption ? `<span class="image-block-caption">${caption}</span>` : ""}`;
+    const href = safeUrl(item.url, source);
+    return config.disableClick ? `<div class="link-card url-block-card image-block-tile">${body}</div>`
+      : `<a href="${escapeHtml(href)}" target="_blank" rel="noopener" class="link-card url-block-card image-block-tile">${body}</a>`;
+  }).filter(Boolean);
+  if (!cards.length) return "";
+  if (config.layout === "carousel" && cards.length > 1) {
+    return `<div class="image-block-carousel">
+      <div class="image-block-track" aria-label="Şəkil karuseli">${cards.join("")}</div>
+      <div class="image-block-carousel-controls"><button type="button" data-image-scroll="-1">Əvvəlki</button><button type="button" data-image-scroll="1">Növbəti</button></div>
+    </div>`;
+  }
+  if (config.layout === "grid") return `<div class="image-block-grid" data-columns="${config.columns}">${cards.join("")}</div>`;
+  return cards[0];
+}
+
+function imageGate(link, config, handle, preview) {
+  return `<details class="url-block-gate">
+    <summary class="link-card url-block-card"><span class="url-block-caption">${escapeHtml(link.title || "Qorunan şəkillər")}</span><span aria-hidden="true">🔒</span></summary>
+    <form class="url-gate-form" method="post" data-unlock="${preview ? "" : "/api/public/" + handle + "/unlock/" + Number(link.id)}">
+      <label>${config.gate === "password" ? "Parol" : "E-poçt ünvanı"}<input type="${config.gate}" name="${config.gate}" required maxlength="${config.gate === "password" ? "128" : "254"}"></label>
+      <button type="submit">Şəkilləri aç</button><p role="status"></p>
+    </form></details>`;
+}
+
+function renderImageBlock(link, extra, design, handle, preview) {
+  const config = normalizeImageBlock(extra.imageBlock);
+  const visible = isUrlBlockVisible(config);
+  if (!visible && !preview) return "";
+  const style = { ...normalizeUrlStyles(design.imageBlockStyles), ...config.style };
+  const vars = buttonStyleVars(style);
+  const locked = config.gate !== "none" && !preview;
+  const content = locked ? imageGate(link, config, handle, preview) : renderImageContent(link);
+  if (!content) return "";
+  const title = config.layout !== "single" && !locked && link.title ? `<h2 class="image-block-title">${escapeHtml(link.title)}</h2>` : "";
+  const status = preview && config.gate !== "none" ? '<p class="url-schedule-note">Yayımlanan səhifədə bu şəkillər giriş şərtindən sonra açılacaq.</p>' : "";
+  return `<section class="url-block-surface image-block-surface" data-image-layout="${config.layout}"
+    data-animation="${config.animation}" data-tactile="${style.tactile === true}" style="${vars.join(";")}">
+    ${title}${content}${renderClickGoal(link, config)}${status}
+    ${visible ? "" : '<p class="url-schedule-note">Bu blok cədvəl üzrə hazırda gizlidir.</p>'}</section>`;
+}
+
 export function renderUserProfile(user, profile, userLinks, isOwner, isPreview = false, selectedTab = "home") {
   const displayName = escapeHtml(profile.name || user.name);
   const handle = escapeHtml(user.handle);
   const bio = escapeHtml(profile.bio || '');
-  const avatar = escapeHtml(safeUrl(profile.avatar, '/assets/avatar-donika.parker.jpg'));
+  const avatar = escapeHtml(appearanceImage(profile.avatar));
+  const initials = escapeHtml(String(profile.name || user.name || user.handle || "L").trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || "").join("").toLocaleUpperCase("az"));
   const theme = profile.theme ? `theme-${escapeHtml(profile.theme)}` : 'theme-lavender';
 
   const design = readObject(profile.design);
@@ -68,25 +209,25 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
   const fontClass = design.fontFamily ? `font-${escapeHtml(design.fontFamily)}` : '';
   const previewClass = isPreview ? 'is-preview-mode' : '';
 
-  let customInlineStyles = '';
-  if (design.bgType === 'color' && design.bgColor) {
-    customInlineStyles += `background: ${escapeHtml(design.bgColor)} !important;`;
-  } else if (design.bgType === 'gradient' && design.bgGradient) {
-    customInlineStyles += `background: ${escapeHtml(design.bgGradient)} !important;`;
-  } else if (design.bgType === 'image' && design.bgImage) {
-    customInlineStyles += `background: url('${escapeHtml(safeUrl(design.bgImage, "").replace(/[\x27\x22\r\n\\]/g, char => encodeURIComponent(char).replace(/\x27/g, "%27")))}') center/cover no-repeat fixed !important;`;
+  const tokens = [];
+  const backgroundColor = appearanceColor(design.bgColor);
+  const gradient = appearanceGradient(design.bgGradient);
+  const image = appearanceImage(design.bgImage);
+  if (design.bgType === "color" && backgroundColor) tokens.push("background:" + backgroundColor);
+  if (design.bgType === "gradient" && gradient) tokens.push("background:" + gradient);
+  if (design.bgType === "image" && image) {
+    const safeImage = image.replace(/[\x27\x22\r\n\\]/g, char => encodeURIComponent(char).replace(/\x27/g, "%27"));
+    tokens.push("background-image:url(\x27" + safeImage + "\x27)", "background-position:center top", "background-size:cover", "background-repeat:no-repeat");
   }
-  if (design.customTextColor) {
-    customInlineStyles += `--primary: ${escapeHtml(design.customTextColor)}; --text-muted: ${escapeHtml(design.customTextColor)}cc; color: ${escapeHtml(design.customTextColor)} !important;`;
-  }
-  if (design.customCardBg) {
-    customInlineStyles += `--card-bg: ${escapeHtml(design.customCardBg)};`;
-  }
-  if (design.customCardColor) {
-    customInlineStyles += `--card-color: ${escapeHtml(design.customCardColor)};`;
-  }
+  const text = appearanceColor(design.customTextColor);
+  const surface = appearanceColor(design.customCardBg);
+  const buttonText = appearanceColor(design.customCardColor);
+  if (text) tokens.push("--primary:" + text, "--text-muted:" + text, "color:" + text);
+  if (surface) tokens.push("--card-bg:" + surface);
+  if (buttonText) tokens.push("--card-color:" + buttonText);
+  const customInlineStyles = escapeHtml(tokens.join(";"));
 
-  const socials = readObject(profile.socials);
+  const socials = Object.fromEntries(Object.entries(readObject(profile.socials)).map(([key, value]) => [key, key === "email" ? (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : "") : appearanceImage(value)]));
 
   const socialIcons = [];
   if (socials.website) {
@@ -119,6 +260,13 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
     const tab = readObject(link.extra_data).tab;
     (byTab.get(tab) || byTab.get("home")).push(link);
   }
+  const trackClicks = !isOwner && !isPreview;
+  function trackBlockActions(html, id) {
+    if (!trackClicks || !Number.isInteger(id)) return html;
+    let index = 0;
+    return html.replace(/<a(?=\s+href="[^"#][^"]*")|<button(?=[^>]*\bdata-discount=)/g, tag =>
+      `${tag} data-track-link="${id}" data-track-action="${index++}"`);
+  }
   function renderBlocks(activeLinks) {
     const blocksHtml = [];
     let gridBuffer = [];
@@ -127,17 +275,7 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
       if (gridBuffer.length) {
         blocksHtml.push(`
           <div class="modules-grid-2">
-            ${gridBuffer.map(l => {
-              const img = l.image_url || l.thumbnail || '/assets/iiamj-post1.png';
-              return `
-                <a href="${escapeHtml(safeUrl(l.url || '#'))}" target="_blank" rel="noopener" class="grid-card">
-                  <div class="grid-img-wrap">
-                    <img src="${escapeHtml(safeUrl(img))}" alt="${escapeHtml(l.title || 'Image Link')}" class="grid-img">
-                  </div>
-                  ${l.title ? `<div class="grid-card-caption">${escapeHtml(l.title)}</div>` : ''}
-                </a>
-              `;
-            }).join('')}
+            ${gridBuffer.map(l => trackBlockActions(galleryCard(l.image_url || l.thumbnail, l.title, l.url), l.id)).join("")}
           </div>
         `);
         gridBuffer = [];
@@ -145,12 +283,15 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
     }
 
     for (const l of activeLinks) {
-      const isGrid = (l.grid_size === 2 || l.layout === 'THUMBNAIL_GRID_2');
+      const configuration = readObject(l.extra_data);
+      const urlSettings = configuration.urlBlock || configuration.imageBlock;
+      const isGrid = !urlSettings && (l.grid_size === 2 || l.layout === 'THUMBNAIL_GRID_2');
       if (isGrid) {
         gridBuffer.push(l);
         continue;
       }
       flushGrid();
+      const blockStart = blocksHtml.length;
 
       const type = l.type || 'link';
       let extra = {};
@@ -160,7 +301,9 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
         extra = {};
       }
 
-      if (type === 'divider') {
+      if (['url', 'link'].includes(type) && (extra.urlBlock || design.urlBlockStyles)) {
+        blocksHtml.push(renderUrlButton(l, extra, design, handle, isPreview));
+      } else if (type === 'divider') {
         blocksHtml.push(`
           <div class="module-divider">
             ${l.title ? `<span class="divider-text">${escapeHtml(l.title)}</span>` : '<hr class="divider-line">'}
@@ -229,14 +372,28 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
             <span class="download-badge">Yüklə ⬇</span>
           </a>
         `);
+      } else if (type === "gallery") {
+        const cards = (Array.isArray(extra.images) ? extra.images : []).filter(Boolean)
+          .map(item => galleryCard(item.image, item.caption, item.url)).join("");
+        if (!cards) continue;
+        const columns = [2, 3, 4].includes(extra.columns) ? extra.columns : 2;
+        blocksHtml.push(`<section class="module-gallery">
+          ${l.title ? `<h2>${escapeHtml(l.title)}</h2>` : ""}
+          ${l.description ? `<p>${escapeHtml(l.description)}</p>` : ""}
+          <div class="module-photo-grid" data-columns="${columns}">${cards}</div>
+        </section>`);
+      } else if (type === 'image' && (extra.imageBlock || design.imageBlockStyles)) {
+        blocksHtml.push(renderImageBlock(l, extra, design, handle, isPreview));
       } else if (type === 'image') {
-        const imgSrc = l.image_url || l.thumbnail || '/assets/avatar-donika.parker.jpg';
+        const imgSrc = safeUrl(l.image_url || l.thumbnail, "");
+        if (!imgSrc) continue;
+        const imageLink = safeUrl(l.url, imgSrc);
         blocksHtml.push(`
           <div class="module-image-card">
-            ${l.url ? `<a href="${escapeHtml(safeUrl(l.url))}" target="_blank" rel="noopener" class="img-card-link">` : '<div class="img-card-link">'}
+            <a href="${escapeHtml(imageLink)}" target="_blank" rel="noopener" class="img-card-link">
               <img src="${escapeHtml(safeUrl(imgSrc))}" alt="${escapeHtml(l.title || 'Şəkil')}" class="img-card-src">
               ${l.title ? `<div class="img-card-caption">${escapeHtml(l.title)}</div>` : ''}
-            ${l.url ? `</a>` : '</div>'}
+            </a>
           </div>
         `);
       } else if (type === 'audio') {
@@ -251,18 +408,19 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
                 <source src="${escapeHtml(safeUrl(l.url || ''))}">
                 Brauzeriniz bu audionu dəstəkləmir.
               </audio>
-              ${l.description ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">${escapeHtml(l.description)}</div>` : ''}
             `}
+            ${l.description ? `<p class="module-audio-description">${escapeHtml(l.description)}</p>` : ""}
+            ${safeUrl(l.url, "") ? `<a class="media-source-link" href="${escapeHtml(safeUrl(l.url))}" target="_blank" rel="noopener">Audionu aç</a>` : ""}
           </div>
         `);
       } else if (type === 'video' || type === 'embed') {
         const embedInfo = getEmbedInfo(l.url);
-        if (embedInfo && ['youtube', 'vimeo'].includes(embedInfo.type)) {
+        if (embedInfo && ['youtube', 'vimeo', 'tiktok'].includes(embedInfo.type)) {
           blocksHtml.push(`
             <div class="module-embed-block">
               ${l.title ? `<div class="embed-title">🎬 ${escapeHtml(l.title)}</div>` : ''}
-              <div class="embed-wrapper video-16-9">
-                <iframe src="${escapeHtml(safeUrl(embedInfo.embedUrl))}" title="${escapeHtml(l.title || 'Video')}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+              <div class="embed-wrapper ${embedInfo.type === "tiktok" ? "video-portrait" : "video-16-9"}">
+                <iframe src="${escapeHtml(safeUrl(embedInfo.embedUrl))}" title="${escapeHtml(l.title || 'Video')}" loading="lazy" frameborder="0" allow="fullscreen; accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
               </div>
             </div>
           `);
@@ -273,7 +431,7 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
               <video class="local-video" controls playsinline preload="metadata" src="${escapeHtml(safeUrl(l.url))}"></video>
             </div>
           `);
-        } else if (embedInfo && embedInfo.type === 'spotify') {
+        } else if (embedInfo && ["spotify", "soundcloud", "apple"].includes(embedInfo.type)) {
           blocksHtml.push(`
             <div class="module-embed-block">
               ${l.title ? `<div class="embed-title">🎵 ${escapeHtml(l.title)}</div>` : ''}
@@ -304,18 +462,19 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
             ${l.description ? `<div class="resume-desc">${escapeHtml(l.description)}</div>` : ''}
           </div>
         `);
-      } else if (type === 'instagram') {
-        const url = safeUrl(l.url, '');
-        const photos = Array.isArray(extra.photos) ? extra.photos : [l.image_url || l.thumbnail].filter(Boolean);
-        if (!url) continue;
-        blocksHtml.push(`
-          <div class="module-instagram-sync">
-            <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="insta-user">
-              📷 ${escapeHtml(l.title || 'Instagram')}
-            </a>
-            ${photos.length ? `<div class="insta-grid-row">${photos.slice(0, 3).map(src => `<img src="${escapeHtml(safeUrl(src))}" class="insta-photo" alt="Instagram">`).join("")}</div>` : ""}
-          </div>
-        `);
+      } else if (type === "instagram") {
+        const username = instagramUsername(l.url || l.title);
+        if (!username) continue;
+        const url = "https://www.instagram.com/" + username + "/";
+        const automatic = Array.isArray(l.instagramPosts) ? l.instagramPosts : [];
+        const manual = Array.isArray(extra.posts) ? extra.posts : [];
+        const posts = extra.instagramMode === "manual" ? manual : automatic.length ? automatic : manual;
+        const legacyPhotos = extra.instagramMode ? [] : (Array.isArray(extra.photos) ? extra.photos : [l.image_url || l.thumbnail]).filter(Boolean);
+        const cards = posts.slice(0, 3).map(instagramCard).join("") || legacyPhotos.slice(0, 3).map(source => galleryCard(source, "", url)).join("");
+        blocksHtml.push(`<div class="module-instagram-sync">
+          <a href="${url}" target="_blank" rel="noopener" class="insta-user">📷 ${escapeHtml(l.title || "@" + username)}</a>
+          ${cards ? `<div class="insta-grid-row">${cards}</div>` : ""}
+        </div>`);
       } else if (type === 'sticky_note') {
         blocksHtml.push(`
           <div class="module-sticky-note" style="background: ${escapeHtml(extra.bg_color || '#fef08a')};">
@@ -324,23 +483,23 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
             ${l.description ? `<div class="sticky-desc">${escapeHtml(l.description)}</div>` : ''}
           </div>
         `);
-      } else if (type === 'timeline') {
-        const steps = (extra.steps && Array.isArray(extra.steps) && extra.steps.length)
-          ? extra.steps
-          : (l.description ? l.description.split('\n').filter(Boolean) : []);
-        blocksHtml.push(`
-          <div class="module-timeline-card">
-            <div class="timeline-head">${escapeHtml(l.title || 'Yol Xəritəsi')}</div>
-            <div class="timeline-steps-list">
-              ${steps.map((st, i) => `
-                <div class="timeline-step-item">
-                  <span class="timeline-step-num">${i + 1}</span>
-                  <span class="timeline-step-text">${escapeHtml(typeof st === 'string' ? st : (st?.text || st?.title || ''))}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `);
+      } else if (type === "timeline") {
+        const supplied = Array.isArray(extra.steps) && extra.steps.length ? extra.steps : String(l.description || "").split("\n").filter(Boolean);
+        const steps = supplied.filter(Boolean).map(item => typeof item === "string" ? { title: item } : item);
+        const hasStructuredSteps = supplied.some(item => item && typeof item === "object");
+        blocksHtml.push(`<section class="module-timeline-card">
+          <h2 class="timeline-head">${escapeHtml(l.title || "Zaman xətti")}</h2>
+          ${l.description && hasStructuredSteps ? `<p class="timeline-description">${escapeHtml(l.description)}</p>` : ""}
+          <ol class="timeline-milestones">${steps.map(step => {
+            const url = safeUrl(step.url, "");
+            return `<li><div class="timeline-milestone">
+              ${step.date ? `<span class="timeline-date">${escapeHtml(step.date)}</span>` : ""}
+              <strong>${escapeHtml(step.title || step.text || "")}</strong>
+              ${step.title && step.text ? `<p>${escapeHtml(step.text)}</p>` : ""}
+              ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">Keçidi aç</a>` : ""}
+            </div></li>`;
+          }).join("")}</ol>
+        </section>`);
       } else if (type === 'quote') {
         blocksHtml.push(`
           <div class="module-quote-card">
@@ -368,15 +527,18 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
           </div>
         `);
       } else if (type === 'form') {
+        const fields = normalizeFields(extra.fields);
         blocksHtml.push(`
           <div class="module-form-box">
             <div class="form-box-title">${escapeHtml(l.title || 'Əlaqə Formu')}</div>
             ${l.description ? `<div class="form-box-desc">${escapeHtml(l.description)}</div>` : ''}
             <form data-submission-url="/api/public/${handle}/forms/${Number(l.id)}" onsubmit="submitProfileForm(event, this)">
               <div class="form-box-fields">
+                ${fields.length ? fields.map(renderFormField).join("") : `
                 <input type="text" name="name" maxlength="120" class="form-box-input" placeholder="Adınız və Soyadınız" required>
                 <input type="email" name="email" maxlength="254" class="form-box-input" placeholder="Email ünvanınız" required>
                 <textarea name="message" maxlength="3000" class="form-box-textarea" rows="3" placeholder="Mesajınız və ya sorğunuz..." required></textarea>
+                `}
                 <button type="submit" class="form-box-btn">${escapeHtml(extra.btn_text || 'Göndər')}</button>
               </div>
             </form>
@@ -502,7 +664,7 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
       } else if (type === 'card' || ((l.image_url || l.thumbnail) && l.description)) {
         const thumb = l.image_url || l.thumbnail;
         blocksHtml.push(`
-          <a href="${escapeHtml(safeUrl(l.url || '#'))}" target="_blank" rel="noopener" class="module-card-item">
+          ${safeUrl(l.url, "") ? `<a href="${escapeHtml(safeUrl(l.url))}" target="_blank" rel="noopener" class="module-card-item">` : '<div class="module-card-item">'}
             ${thumb ? `
               <div class="card-thumb-wrap">
                 <img src="${escapeHtml(safeUrl(thumb))}" alt="${escapeHtml(l.title)}" class="card-thumb-img">
@@ -513,7 +675,7 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
               ${l.description ? `<div class="card-desc">${escapeHtml(l.description)}</div>` : ''}
             </div>
             <span class="link-arrow">→</span>
-          </a>
+          ${safeUrl(l.url, "") ? "</a>" : "</div>"}
         `);
       } else {
         blocksHtml.push(`
@@ -527,6 +689,9 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
             <span class="link-arrow">→</span>
           </a>
         `);
+      }
+      for (let index = blockStart; index < blocksHtml.length; index++) {
+        blocksHtml[index] = trackBlockActions(blocksHtml[index], l.id);
       }
     }
     flushGrid();
@@ -568,8 +733,8 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
     ${ownerToolbar}
     ${design.showShare !== false ? `<button type="button" class="profile-share" data-share-url="/${handle}" aria-label="Səhifəni paylaş">↗</button>` : ""}
     <div class="avatar-wrapper">
-      <img src="${avatar}" alt="${displayName}" class="avatar-img" onerror="this.src='/assets/avatar-donika.parker.jpg'">
-      <span class="verified-badge" title="Verified Creator">✓</span>
+      <span class="profile-initials" aria-hidden="true">${initials}</span>
+      ${avatar ? `<img src="${avatar}" alt="" class="avatar-img" onerror="this.hidden=true">` : ""}
     </div>
 
     <h1 class="profile-name">${displayName}</h1>
@@ -603,6 +768,20 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
         if (err.name !== 'AbortError') prompt('Səhifə linki', url);
       }
     });
+    if (${trackClicks}) {
+      const track = event => {
+        if (event.type === "auxclick" && event.button !== 1) return;
+        const button = event.target.closest("[data-track-link]");
+        if (!button) return;
+        const label = (button.querySelector(".link-title, .card-title, .grid-card-caption")?.textContent || button.textContent || button.title || button.href || "").trim().replace(/\\s+/g, " ");
+        const url = "/api/public/${handle}/clicks/" + button.dataset.trackLink;
+        const body = JSON.stringify({ action: Number(button.dataset.trackAction), label });
+        const payload = new Blob([body], { type: "application/json" });
+        if (!navigator.sendBeacon?.(url, payload)) fetch(url, { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+      };
+      document.addEventListener("click", track);
+      document.addEventListener("auxclick", track);
+    }
     const pageTabs = document.querySelectorAll("[data-page-tab]");
     const pagePanels = document.querySelectorAll("[data-page-panel]");
     pageTabs.forEach((tab, index) => tab.addEventListener("click", () => {
@@ -628,6 +807,38 @@ export function renderUserProfile(user, profile, userLinks, isOwner, isPreview =
         prompt('Endirim kodunuz:', code);
       });
     }
+
+    document.addEventListener("click", event => {
+      const control = event.target.closest("[data-image-scroll]");
+      if (!control) return;
+      const track = control.closest(".image-block-carousel").querySelector(".image-block-track");
+      if (!track.clientWidth) return;
+      const pages = track.children.length;
+      const current = Math.round(track.scrollLeft / track.clientWidth);
+      const next = (current + Number(control.dataset.imageScroll) + pages) % pages;
+      track.scrollTo({ left: next * track.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
+    document.querySelectorAll("form[data-unlock]").forEach(form => {
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const status = form.querySelector("[role=status]");
+        if (!form.dataset.unlock) { status.textContent = "Giriş şərti önizləmədə sınaq rejimindədir."; return; }
+        const button = form.querySelector("button");
+        button.disabled = true;
+        try {
+          const response = await fetch(form.dataset.unlock, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Keçid açılmadı.");
+          if (typeof result.imageContent === "string") {
+            const container = form.closest(".url-block-gate");
+            const unlocked = document.createElement("div");
+            unlocked.innerHTML = result.imageContent;
+            container.replaceWith(unlocked);
+          } else window.location.assign(result.url);
+        } catch (err) { status.textContent = err.message; }
+        finally { button.disabled = false; }
+      });
+    });
 
     async function submitProfileForm(event, form) {
       event.preventDefault();
