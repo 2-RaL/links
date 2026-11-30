@@ -10,7 +10,11 @@ function action(label, fn) {
 }
 function showProfile(index) {
   const slug=profiles[index], heading=document.createElement('h3'), nav=document.createElement('div'), visit=document.createElement('a');
-  heading.textContent='@'+slug; nav.className='modalnav'; visit.href='https://www.liinks.co/'+slug; visit.target='_blank'; visit.rel='noopener'; visit.className='pill dark'; visit.textContent='Visit profile';
+  heading.textContent='@'+slug; nav.className='modalnav';
+  const isLocal=['urbanfarmertv','travelpioneers','outintech'].includes(slug);
+  visit.href=isLocal?'/'+slug:'https://www.liinks.co/'+slug;
+  if(!isLocal){visit.target='_blank'; visit.rel='noopener';}
+  visit.className='pill dark'; visit.textContent=isLocal?'Səhifəyə bax':'Visit profile';
   const move=step=>showProfile((index+step+profiles.length)%profiles.length);
   nav.append(action('Previous',()=>move(-1)),visit,action('Next',()=>move(1)));
   content.replaceChildren(heading,image(slug,slug+' page preview'),nav);
@@ -33,7 +37,7 @@ for(const row of [[0,null,10],[1,6,7],[null,2,9],[3,5,12]]) {
 avatarNames.forEach(name=>$('#avatars').append(image('avatar-'+name)));
 [0,6,1,2].forEach(i=>$('#gallery').append(phone(i)));
 for(const [name,title,role] of [['outintech','Out in Tech','Community'],['travelpioneers','Travel Pioneers','Travel blog'],['urbanfarmertv','Urban Farmer TV','Urban farming']]) {
-  const link=document.createElement('a');link.href='https://www.liinks.co/'+name;link.target='_blank';link.rel='noopener';
+  const link=document.createElement('a');link.href='/'+name;
   const h=document.createElement('h3');h.textContent=title;link.append(image('avatar-'+name),h,document.createTextNode(role));$('#stories').append(link);
 }
 $('.close').onclick=()=>modal.close();

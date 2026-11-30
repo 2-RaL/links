@@ -29,6 +29,11 @@ function loadDirectory(directory, prefix) {
 }
 loadDirectory(publicRoot, '/');
 files.set('/', files.get('/index.html'));
+for (const [route, file] of Array.from(files.entries())) {
+  if (route.endsWith('.html')) {
+    files.set(route.slice(0, -5), file);
+  }
+}
 files.set('/api/health', { type: 'application/json', data: Buffer.from('{"status":"ok"}') });
 
 const server = createServer((request, response) => {
