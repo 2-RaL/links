@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qeydiyyatdan keç · Liinks</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .auth-page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #f6f1f4, #fffaf8);
+      padding: 24px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 460px;
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 28px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      padding: 36px 32px;
+      text-align: center;
+    }
+    .auth-logo {
+      font: bold italic 38px Georgia, serif;
+      letter-spacing: -3px;
+      color: #15151a;
+      text-decoration: none;
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+    .auth-title {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .auth-subtitle {
+      font-size: 15px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+    .form-group {
+      text-align: left;
+      margin-bottom: 18px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #334155;
+    }
+    .handle-input-wrapper {
+      display: flex;
+      align-items: center;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 0 14px;
+      background: #ffffff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .handle-prefix {
+      color: #64748b;
+      font-weight: 600;
+      font-size: 15px;
+      user-select: none;
+    }
+    .handle-input-wrapper .form-input {
+      border: none;
+      padding-left: 4px;
+      box-shadow: none;
+    }
+    .handle-input-wrapper:focus-within {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(27, 151, 245, 0.15);
+    }
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      font-size: 15px;
+      font-family: inherit;
+      box-sizing: border-box;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(27, 151, 245, 0.15);
+    }
+    .auth-btn {
+      width: 100%;
+      padding: 14px;
+      background: #080809;
+      color: white;
+      border: none;
+      border-radius: 100px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: all 0.2s;
+    }
+    .auth-btn:hover {
+      background: #222;
+      transform: translateY(-1px);
+    }
+    .auth-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .error-msg {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+    .auth-footer {
+      margin-top: 24px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .auth-footer a {
+      color: var(--blue);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .auth-footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <a href="/" class="auth-logo">liinks</a>
+    <h1 class="auth-title">Öz səhifənizi yaradın</h1>
+    <p class="auth-subtitle">Bir neçə saniyəyə qeydiyyatdan keçin və linklərinizi paylaşın</p>
+
+    <div id="errorBox" class="error-msg"></div>
+
+    <form id="signupForm">
+      <div class="form-group">
+        <label for="handle">Səhifənizin ünvanı (Handle)</label>
+        <div class="handle-input-wrapper">
+          <span class="handle-prefix">liinks.co/</span>
+          <input type="text" id="handle" class="form-input" placeholder="maya" required pattern="[a-zA-Z0-9._-]+" title="Hərflər, rəqəmlər, nöqtə və tire istifadə edə bilərsiniz" autocomplete="username">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="name">Adınız və ya Brendiniz</label>
+        <input type="text" id="name" class="form-input" placeholder="Maya Əliyeva" required autocomplete="name">
+      </div>
+
+      <div class="form-group">
+        <label for="email">E-poçt ünvanınız</label>
+        <input type="email" id="email" class="form-input" placeholder="maya@example.com" required autocomplete="email">
+      </div>
+
+      <div class="form-group">
+        <label for="password">Şifrə (minimum 6 simvol)</label>
+        <input type="password" id="password" class="form-input" placeholder="••••••••" required minlength="6" autocomplete="new-password">
+      </div>
+
+      <button type="submit" id="submitBtn" class="auth-btn">Qeydiyyatdan keç və Başla</button>
+    </form>
+
+    <div class="auth-footer">
+      Artıq hesabınız var? <a href="/login">Daxil olun</a>
+    </div>
+  </div>
+
+  <script>
+    // Prefill handle if in query params
+    const params = new URLSearchParams(window.location.search);
+    const initialHandle = params.get('handle');
+    if (initialHandle) {
+      document.getElementById('handle').value = initialHandle.replace(/[^a-zA-Z0-9._-]/g, '');
+    }
+
+    const form = document.getElementById('signupForm');
+    const errorBox = document.getElementById('errorBox');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Qeydiyyat aparılır...';
+
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            handle: document.getElementById('handle').value.trim(),
+            name: document.getElementById('name').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            password: document.getElementById('password').value
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Qeydiyyat uğursuz oldu.');
+        }
+
+        window.location.href = '/dashboard';
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Qeydiyyatdan keç və Başla';
+      }
+    });
+  </script>
+</body>
+</html>

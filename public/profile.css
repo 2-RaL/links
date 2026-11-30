@@ -306,3 +306,77 @@ body.theme-outintech {
   --accent: #4f46e5;
   --card-border: #dbe4f8;
 }
+
+body.theme-lavender {
+  --bg: linear-gradient(180deg, #f3edfc 0%, #faf7fe 60%, #ffffff 100%);
+  --accent: #7c3aed;
+  --card-border: #e9d5ff;
+}
+
+body.theme-sky {
+  --bg: linear-gradient(180deg, #eaf4fc 0%, #f4f9fd 60%, #ffffff 100%);
+  --accent: #0284c7;
+  --card-border: #bae6fd;
+}
+
+body.theme-rose {
+  --bg: linear-gradient(180deg, #fdf0f2 0%, #fef7f8 60%, #ffffff 100%);
+  --accent: #e11d48;
+  --card-border: #fecdd3;
+}
+
+body.theme-emerald {
+  --bg: linear-gradient(180deg, #ecfdf5 0%, #f6fdf9 60%, #ffffff 100%);
+  --accent: #059669;
+  --card-border: #a7f3d0;
+}
+
+body.theme-sunset {
+  --bg: linear-gradient(180deg, #fff7ed 0%, #fffcf8 60%, #ffffff 100%);
+  --accent: #ea580c;
+  --card-border: #fed7aa;
+}
+
+body.theme-dark {
+  --primary: #f8fafc;
+  --bg: #0f172a;
+  --card-bg: #1e293b;
+  --card-border: #334155;
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  --accent: #60a5fa;
+  --text-muted: #94a3b8;
+}
+
+body.theme-dark .logo-tag {
+  color: #f8fafc;
+}
+
+body.theme-dark .back-link {
+  background: rgba(30, 41, 59, 0.85);
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+body.theme-dark .avatar-img {
+  border-color: #1e293b;
+}
+
+body.theme-dark .profile-bio {
+  color: #cbd5e1;
+}
+
+body.theme-dark .link-icon {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.theme-dark .made-with-pill {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+body.theme-minimal {
+  --bg: #fafafa;
+  --accent: #171717;
+  --card-border: #e5e5e5;
+}

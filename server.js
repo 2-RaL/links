@@ -1,18 +1,151 @@
 import { createServer } from 'node:http';
-import { readFileSync, readdirSync } from 'node:fs';
-import { extname } from 'node:path';
+import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { extname, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 const publicRoot = new URL('./public/', import.meta.url);
+
+// 1. Initialize SQLite Database
+const dataDir = process.env.DATA_DIR || resolve(__dirname, 'data');
+mkdirSync(dataDir, { recursive: true });
+const db = new DatabaseSync(resolve(dataDir, 'links.sqlite'));
+
+db.exec(`
+  PRAGMA foreign_keys = ON;
+  PRAGMA journal_mode = WAL;
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    handle TEXT UNIQUE NOT NULL COLLATE NOCASE,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    bio TEXT DEFAULT '',
+    avatar TEXT DEFAULT '',
+    theme TEXT DEFAULT 'lavender',
+    socials TEXT DEFAULT '{}',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    icon TEXT DEFAULT '🔗',
+    position INTEGER DEFAULT 0,
+    active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  );
+`);
+
+// 2. Auth & Crypto Helpers
+function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, key] = stored.split(':');
+  const keyBuffer = Buffer.from(key, 'hex');
+  const derived = scryptSync(password, salt, 64);
+  return timingSafeEqual(keyBuffer, derived);
+}
+
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  if (!cookieHeader) return cookies;
+  for (const part of cookieHeader.split(';')) {
+    const [k, v] = part.trim().split('=');
+    if (k && v) cookies[k] = decodeURIComponent(v);
+  }
+  return cookies;
+}
+
+function getUserFromRequest(req) {
+  const cookies = parseCookies(req.headers.cookie);
+  const token = cookies.session_token;
+  if (!token) return null;
+  const now = Math.floor(Date.now() / 1000);
+  const session = db.prepare(`
+    SELECT u.id, u.handle, u.name, u.email
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.token = ? AND s.expires_at > ?
+  `).get(token, now);
+  return session || null;
+}
+
+function json(res, status, data, headers = {}) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    ...headers
+  });
+  res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req) {
+  return new Promise((resolveBody, rejectBody) => {
+    let raw = '';
+    req.on('data', chunk => {
+      raw += chunk;
+      if (raw.length > 1048576) {
+        req.destroy();
+        rejectBody(new Error('Payload too large'));
+      }
+    });
+    req.on('end', () => {
+      if (!raw) return resolveBody({});
+      try {
+        resolveBody(JSON.parse(raw));
+      } catch (err) {
+        rejectBody(new Error('Invalid JSON'));
+      }
+    });
+    req.on('error', err => rejectBody(err));
+  });
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// 3. Static Files Cache
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
-  '.ttf': 'font/ttf'
+  '.ttf': 'font/ttf',
+  '.svg': 'image/svg+xml'
 };
 const files = new Map();
+
 function loadDirectory(directory, prefix) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const route = prefix + entry.name;
@@ -27,6 +160,7 @@ function loadDirectory(directory, prefix) {
     }
   }
 }
+
 loadDirectory(publicRoot, '/');
 files.set('/', files.get('/index.html'));
 for (const [route, file] of Array.from(files.entries())) {
@@ -34,26 +168,410 @@ for (const [route, file] of Array.from(files.entries())) {
     files.set(route.slice(0, -5), file);
   }
 }
-files.set('/api/health', { type: 'application/json', data: Buffer.from('{"status":"ok"}') });
 
-const server = createServer((request, response) => {
-  if (!['GET', 'HEAD'].includes(request.method)) {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+// 4. Dynamic HTML Profile Renderer
+function renderUserProfile(user, profile, userLinks, isOwner) {
+  const displayName = escapeHtml(profile.name || user.name);
+  const handle = escapeHtml(user.handle);
+  const bio = escapeHtml(profile.bio || '');
+  const avatar = profile.avatar ? escapeHtml(profile.avatar) : 'assets/avatar-donika.parker.jpg';
+  const theme = profile.theme ? `theme-${escapeHtml(profile.theme)}` : 'theme-lavender';
+
+  let socials = {};
+  try {
+    socials = JSON.parse(profile.socials || '{}');
+  } catch {}
+
+  const socialIcons = [];
+  if (socials.website) {
+    socialIcons.push(`<a href="${escapeHtml(socials.website)}" target="_blank" rel="noopener" class="social-btn" title="Website"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm7.93 9h-3.18a15.8 15.8 0 0 0-1.37-5.06A8 8 0 0 1 19.93 11zM12 4.07a14 14 0 0 1 1.9 6.93H10.1A14 14 0 0 1 12 4.07zM4.07 13h3.18a15.8 15.8 0 0 0 1.37 5.06A8 8 0 0 1 4.07 13zm3.18-2H4.07a8 8 0 0 1 4.55-5.06A15.8 15.8 0 0 0 7.25 11zm4.85 8.93A14 14 0 0 1 10.1 13h3.8a14 14 0 0 1-1.9 6.93zM14.62 18.06A15.8 15.8 0 0 0 16.75 13h3.18a8 8 0 0 1-5.31 5.06z"/></svg></a>`);
+  }
+  if (socials.instagram) {
+    socialIcons.push(`<a href="${escapeHtml(socials.instagram)}" target="_blank" rel="noopener" class="social-btn" title="Instagram"><svg viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg></a>`);
+  }
+  if (socials.youtube) {
+    socialIcons.push(`<a href="${escapeHtml(socials.youtube)}" target="_blank" rel="noopener" class="social-btn" title="YouTube"><svg viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>`);
+  }
+  if (socials.tiktok) {
+    socialIcons.push(`<a href="${escapeHtml(socials.tiktok)}" target="_blank" rel="noopener" class="social-btn" title="TikTok"><svg viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-1.01v8.83c-.02 2.17-.79 4.31-2.22 5.92-1.87 2.11-4.73 3.25-7.55 2.94-3.14-.35-5.91-2.47-7.05-5.41-1.15-2.95-.56-6.39 1.49-8.77 1.76-2.05 4.41-3.17 7.09-2.96v4.18c-1.54-.15-3.1.48-3.96 1.76-.87 1.28-.85 3.01.05 4.27.89 1.26 2.47 1.9 4 1.62 1.35-.25 2.4-1.39 2.5-2.76.04-1.37.01-2.74.01-4.11V.02h3.3z"/></svg></a>`);
+  }
+  if (socials.twitter) {
+    socialIcons.push(`<a href="${escapeHtml(socials.twitter)}" target="_blank" rel="noopener" class="social-btn" title="X / Twitter"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>`);
+  }
+  if (socials.linkedin) {
+    socialIcons.push(`<a href="${escapeHtml(socials.linkedin)}" target="_blank" rel="noopener" class="social-btn" title="LinkedIn"><svg viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg></a>`);
+  }
+  if (socials.email) {
+    socialIcons.push(`<a href="mailto:${escapeHtml(socials.email)}" class="social-btn" title="Email"><svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg></a>`);
+  }
+
+  const linksHtml = userLinks.map(l => `
+    <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="link-card">
+      <div class="link-card-content">
+        <span class="link-icon">${escapeHtml(l.icon || '🔗')}</span>
+        <div>
+          <div class="link-title">${escapeHtml(l.title)}</div>
+        </div>
+      </div>
+      <span class="link-arrow">→</span>
+    </a>
+  `).join('');
+
+  const ownerToolbar = isOwner ? `
+    <div style="margin-bottom: 16px;">
+      <a href="/dashboard" class="pill dark" style="font-size: 13px; padding: 8px 16px;">✏️ Profilini redaktə et</a>
+    </div>
+  ` : '';
+
+  return `<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${displayName} (@${handle}) · Liinks</title>
+  <link rel="stylesheet" href="/profile.css">
+</head>
+<body class="${theme}">
+  <header class="top-bar">
+    <a href="/" class="back-link">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Ana səhifə
+    </a>
+    <a href="/" class="logo-tag">liinks</a>
+  </header>
+
+  <main class="profile-container">
+    ${ownerToolbar}
+    <div class="avatar-wrapper">
+      <img src="${avatar}" alt="${displayName}" class="avatar-img" onerror="this.src='/assets/avatar-donika.parker.jpg'">
+      <span class="verified-badge" title="Verified Creator">✓</span>
+    </div>
+
+    <h1 class="profile-name">${displayName}</h1>
+    <div class="profile-handle">@${handle}</div>
+
+    ${bio ? `<p class="profile-bio">${bio}</p>` : ''}
+
+    ${socialIcons.length ? `<div class="social-links">${socialIcons.join('')}</div>` : ''}
+
+    <div class="links-list">
+      ${linksHtml || '<div style="padding: 24px; color: var(--text-muted); font-size: 15px;">Hələ heç bir link əlavə edilməyib.</div>'}
+    </div>
+
+    <div class="footer-banner">
+      <a href="/#claim" class="made-with-pill">
+        <span>⚡ Liinks ilə yaradılıb</span>
+      </a>
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
+// 5. HTTP Server Request Handler
+const server = createServer(async (request, response) => {
+  const urlObj = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+  const pathname = urlObj.pathname;
+  const method = request.method;
+
+  // CORS & Options
+  if (method === 'OPTIONS') {
+    response.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    }).end();
     return;
   }
-  const file = files.get(request.url.split('?')[0]);
-  if (!file) {
-    response.writeHead(404).end();
+
+  // --- API Routes ---
+  if (pathname === '/api/health') {
+    json(response, 200, { status: 'ok' });
     return;
   }
-  response.writeHead(200, {
-    'Content-Type': file.type,
-    'Content-Length': file.data.length,
-    'Cache-Control': 'no-cache',
-    'X-Content-Type-Options': 'nosniff'
-  });
-  response.end(request.method === 'HEAD' ? undefined : file.data);
+
+  // POST /api/auth/register
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    try {
+      const { handle, name, email, password } = await readJsonBody(request);
+      if (!handle || !name || !email || !password) {
+        json(response, 400, { error: 'Bütün sahələri doldurun.' });
+        return;
+      }
+      const cleanHandle = handle.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+      if (cleanHandle.length < 2 || cleanHandle.length > 40) {
+        json(response, 400, { error: 'İstifadəçi adı (handle) 2 ilə 40 simvol arası olmalıdır.' });
+        return;
+      }
+      if (['api', 'dashboard', 'login', 'signup', 'register', 'assets', 'docs', 'profile.css', 'style.css', 'app.js'].includes(cleanHandle)) {
+        json(response, 400, { error: 'Bu istifadəçi adı sistem üçün rezerv olunub.' });
+        return;
+      }
+      if (password.length < 6) {
+        json(response, 400, { error: 'Şifrə ən azı 6 simvoldan ibarət olmalıdır.' });
+        return;
+      }
+
+      // Check uniqueness
+      const existing = db.prepare('SELECT id FROM users WHERE handle = ? OR email = ?').get(cleanHandle, email.trim().toLowerCase());
+      if (existing) {
+        json(response, 400, { error: 'Bu istifadəçi adı və ya email artıq qeydiyyatdan keçib.' });
+        return;
+      }
+
+      const passwordHash = hashPassword(password);
+      const userRes = db.prepare('INSERT INTO users (handle, name, email, password_hash) VALUES (?, ?, ?, ?)').run(
+        cleanHandle,
+        name.trim(),
+        email.trim().toLowerCase(),
+        passwordHash
+      );
+      const userId = Number(userRes.lastInsertRowid);
+
+      // Create initial profile
+      db.prepare(`
+        INSERT INTO profiles (user_id, bio, avatar, theme, socials)
+        VALUES (?, ?, ?, 'lavender', '{}')
+      `).run(userId, 'Xoş gəlmisiniz! Bu mənim şəxsi link səhifəmdir.', '/assets/avatar-donika.parker.jpg');
+
+      // Add default link
+      db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, 0)').run(
+        userId,
+        'Mənim Vebsaytım',
+        'https://google.com',
+        '🌐'
+      );
+
+      // Create session
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = Math.floor(Date.now() / 1000) + 30 * 24 * 3600; // 30 days
+      db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expiresAt);
+
+      json(response, 201, {
+        success: true,
+        user: { id: userId, handle: cleanHandle, name: name.trim(), email: email.trim().toLowerCase() }
+      }, {
+        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+      });
+    } catch (err) {
+      console.error('Register error:', err);
+      json(response, 500, { error: 'Qeydiyyat zamanı xəta baş verdi: ' + err.message });
+    }
+    return;
+  }
+
+  // POST /api/auth/login
+  if (pathname === '/api/auth/login' && method === 'POST') {
+    try {
+      const { login: identifier, password } = await readJsonBody(request);
+      if (!identifier || !password) {
+        json(response, 400, { error: 'İstifadəçi adı/email və şifrəni daxil edin.' });
+        return;
+      }
+      const cleanLogin = identifier.trim().toLowerCase();
+      const user = db.prepare('SELECT id, handle, name, email, password_hash FROM users WHERE handle = ? OR email = ?').get(cleanLogin, cleanLogin);
+      if (!user || !verifyPassword(password, user.password_hash)) {
+        json(response, 401, { error: 'İstifadəçi adı və ya şifrə yanlışdır.' });
+        return;
+      }
+
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+      db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, user.id, expiresAt);
+
+      json(response, 200, {
+        success: true,
+        user: { id: user.id, handle: user.handle, name: user.name, email: user.email }
+      }, {
+        'Set-Cookie': `session_token=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+      });
+    } catch (err) {
+      console.error('Login error:', err);
+      json(response, 500, { error: 'Giriş zamanı xəta baş verdi: ' + err.message });
+    }
+    return;
+  }
+
+  // POST /api/auth/logout
+  if (pathname === '/api/auth/logout' && method === 'POST') {
+    const cookies = parseCookies(request.headers.cookie);
+    if (cookies.session_token) {
+      db.prepare('DELETE FROM sessions WHERE token = ?').run(cookies.session_token);
+    }
+    json(response, 200, { success: true }, {
+      'Set-Cookie': 'session_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    });
+    return;
+  }
+
+  // GET /api/auth/me
+  if (pathname === '/api/auth/me' && method === 'GET') {
+    const user = getUserFromRequest(request);
+    if (!user) {
+      json(response, 200, { loggedIn: false });
+    } else {
+      json(response, 200, { loggedIn: true, user });
+    }
+    return;
+  }
+
+  // GET /api/user/data (Profile & Links for Dashboard)
+  if (pathname === '/api/user/data' && method === 'GET') {
+    const user = getUserFromRequest(request);
+    if (!user) {
+      json(response, 401, { error: 'Giriş tələb olunur.' });
+      return;
+    }
+    const profile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(user.id) || { bio: '', avatar: '', theme: 'lavender', socials: '{}' };
+    const userLinks = db.prepare('SELECT * FROM links WHERE user_id = ? ORDER BY position ASC, id ASC').all(user.id);
+    json(response, 200, { user, profile, links: userLinks });
+    return;
+  }
+
+  // POST /api/user/profile (Update Profile)
+  if (pathname === '/api/user/profile' && method === 'POST') {
+    const user = getUserFromRequest(request);
+    if (!user) {
+      json(response, 401, { error: 'Giriş tələb olunur.' });
+      return;
+    }
+    try {
+      const { name, bio, avatar, theme, socials } = await readJsonBody(request);
+      if (name && name.trim()) {
+        db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name.trim(), user.id);
+      }
+      db.prepare(`
+        INSERT INTO profiles (user_id, bio, avatar, theme, socials)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          bio = excluded.bio,
+          avatar = excluded.avatar,
+          theme = excluded.theme,
+          socials = excluded.socials,
+          updated_at = CURRENT_TIMESTAMP
+      `).run(user.id, bio || '', avatar || '', theme || 'lavender', JSON.stringify(socials || {}));
+
+      json(response, 200, { success: true });
+    } catch (err) {
+      json(response, 500, { error: err.message });
+    }
+    return;
+  }
+
+  // POST /api/user/links (Add Link)
+  if (pathname === '/api/user/links' && method === 'POST') {
+    const user = getUserFromRequest(request);
+    if (!user) {
+      json(response, 401, { error: 'Giriş tələb olunur.' });
+      return;
+    }
+    try {
+      const { title, url, icon } = await readJsonBody(request);
+      if (!title || !url) {
+        json(response, 400, { error: 'Başlıq və Link daxil edilməlidir.' });
+        return;
+      }
+      const maxPos = db.prepare('SELECT MAX(position) as m FROM links WHERE user_id = ?').get(user.id)?.m ?? -1;
+      const res = db.prepare('INSERT INTO links (user_id, title, url, icon, position) VALUES (?, ?, ?, ?, ?)').run(
+        user.id,
+        title.trim(),
+        url.trim(),
+        icon || '🔗',
+        maxPos + 1
+      );
+      const newLink = db.prepare('SELECT * FROM links WHERE id = ?').get(res.lastInsertRowid);
+      json(response, 201, { success: true, link: newLink });
+    } catch (err) {
+      json(response, 500, { error: err.message });
+    }
+    return;
+  }
+
+  // PUT /api/user/links/:id (Update Link)
+  if (pathname.startsWith('/api/user/links/') && method === 'PUT') {
+    const user = getUserFromRequest(request);
+    if (!user) {
+      json(response, 401, { error: 'Giriş tələb olunur.' });
+      return;
+    }
+    const linkId = parseInt(pathname.replace('/api/user/links/', ''), 10);
+    try {
+      const { title, url, icon, active, position } = await readJsonBody(request);
+      db.prepare(`
+        UPDATE links
+        SET title = COALESCE(?, title),
+            url = COALESCE(?, url),
+            icon = COALESCE(?, icon),
+            active = COALESCE(?, active),
+            position = COALESCE(?, position)
+        WHERE id = ? AND user_id = ?
+      `).run(title, url, icon, active !== undefined ? (active ? 1 : 0) : null, position, linkId, user.id);
+
+      json(response, 200, { success: true });
+    } catch (err) {
+      json(response, 500, { error: err.message });
+    }
+    return;
+  }
+
+  // DELETE /api/user/links/:id (Delete Link)
+  if (pathname.startsWith('/api/user/links/') && method === 'DELETE') {
+    const user = getUserFromRequest(request);
+    if (!user) {
+      json(response, 401, { error: 'Giriş tələb olunur.' });
+      return;
+    }
+    const linkId = parseInt(pathname.replace('/api/user/links/', ''), 10);
+    db.prepare('DELETE FROM links WHERE id = ? AND user_id = ?').run(linkId, user.id);
+    json(response, 200, { success: true });
+    return;
+  }
+
+  // --- Static Files Serving ---
+  if (['GET', 'HEAD'].includes(method)) {
+    const file = files.get(pathname);
+    if (file) {
+      response.writeHead(200, {
+        'Content-Type': file.type,
+        'Content-Length': file.data.length,
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      response.end(method === 'HEAD' ? undefined : file.data);
+      return;
+    }
+
+    // --- Dynamic User Profile Serving (/[handle]) ---
+    const handleCandidate = pathname.replace(/^\/+/, '').split('/')[0].toLowerCase();
+    if (handleCandidate && /^[a-z0-9._-]+$/.test(handleCandidate)) {
+      const targetUser = db.prepare('SELECT id, handle, name, email FROM users WHERE handle = ?').get(handleCandidate);
+      if (targetUser) {
+        const targetProfile = db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(targetUser.id) || {};
+        const targetLinks = db.prepare('SELECT * FROM links WHERE user_id = ? AND active = 1 ORDER BY position ASC, id ASC').all(targetUser.id);
+        const currentUser = getUserFromRequest(request);
+        const isOwner = currentUser && currentUser.id === targetUser.id;
+
+        const html = renderUserProfile(targetUser, targetProfile, targetLinks, isOwner);
+        const buffer = Buffer.from(html, 'utf-8');
+        response.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': buffer.length,
+          'Cache-Control': 'no-cache'
+        });
+        response.end(method === 'HEAD' ? undefined : buffer);
+        return;
+      }
+    }
+
+    // 404 Not Found
+    response.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end('<!doctype html><meta charset="utf-8"><title>404 · Tapılmadı</title><body style="font-family:sans-serif;text-align:center;padding:50px"><h1>404 · Səhifə tapılmadı</h1><p>Axtardığınız səhifə və ya profil mövcud deyil.</p><a href="/" style="display:inline-block;margin-top:20px;padding:10px 20px;background:#1d1d28;color:white;text-decoration:none;border-radius:100px">Ana səhifəyə qayıt</a></body>');
+    return;
+  }
+
+  response.writeHead(405, { Allow: 'GET, HEAD, POST, PUT, DELETE, OPTIONS' }).end();
 });
+
 server.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
   console.log('Liinks is listening on port', server.address().port);
 });

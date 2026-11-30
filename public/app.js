@@ -43,10 +43,22 @@ for(const [name,title,role] of [['outintech','Out in Tech','Community'],['travel
 $('.close').onclick=()=>modal.close();
 modal.onclick=e=>{if(e.target===modal) modal.close()};
 $('#claim').onsubmit=e=>{
-  e.preventDefault(); const h=document.createElement('h3');h.textContent='liinks.co/'+$('#handle').value;
-  const p=document.createElement('p');p.textContent='Continue to Liinks to check availability and create your profile.';
-  const a=document.createElement('a');a.className='pill dark';a.textContent='Continue to Liinks';a.href='https://www.liinks.co/sign-up';content.replaceChildren(h,p,a);modal.showModal();
+  e.preventDefault();
+  const handle = $('#handle').value.trim();
+  window.location.href = '/signup?handle=' + encodeURIComponent(handle);
 };
+fetch('/api/auth/me').then(r=>r.json()).then(d=>{
+  if (d.loggedIn && d.user) {
+    const acc = $('.account');
+    if (acc) {
+      acc.innerHTML = `<a class="pill" href="/dashboard">Panel (@${d.user.handle})</a><button id="logoutNav" class="pill dark" style="cursor:pointer">Çıxış</button>`;
+      $('#logoutNav').onclick = async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.reload();
+      };
+    }
+  }
+}).catch(()=>{});
 $('#name').oninput=e=>$('#display').textContent=e.target.value.trim()||'Your profile';
 $('#theme').onchange=e=>$('#sample').style.background=e.target.value;
 $('#period').onclick=e=>{

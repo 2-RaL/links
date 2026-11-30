@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>İdarəetmə Paneli · Liinks</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="dash-header">
+    <div class="dash-logo-wrap">
+      <a href="/" class="dash-logo">liinks</a>
+      <a id="liveLinkBadge" href="#" target="_blank" class="live-page-badge">
+        <span style="color:#10b981">●</span>
+        <span id="badgeHandle">liinks.co/...</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg>
+      </a>
+    </div>
+
+    <div class="dash-actions">
+      <span id="userNameDisplay" style="font-size:14px;font-weight:600;margin-right:8px;color:#334155;"></span>
+      <button id="logoutBtn" class="btn-secondary">Çıxış</button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="dash-main">
+    <!-- Left Column: Settings & Link Manager -->
+    <div class="editor-pane">
+      <!-- Links Card -->
+      <div class="editor-card">
+        <h2 class="card-title">Linkləriniz</h2>
+        <p class="card-desc">Səhifənizdə görünəcək düymələri və keçidləri idarə edin.</p>
+
+        <button id="openAddModalBtn" class="add-link-btn">
+          <span style="font-size:20px">+</span> Yeni link əlavə et
+        </button>
+
+        <div id="linksList" class="link-items">
+          <!-- Dynamic Links rendered here -->
+        </div>
+      </div>
+
+      <!-- Profile Settings Card -->
+      <div class="editor-card">
+        <h2 class="card-title">Profil və Görünüş</h2>
+        <p class="card-desc">Adınızı, haqqınızda məlumatı və səhifənizin mövzusunu seçin.</p>
+
+        <form id="profileForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="profName">Ad və ya Başlıq</label>
+              <input type="text" id="profName" class="form-control" placeholder="Adınız">
+            </div>
+
+            <div class="form-group">
+              <label for="profAvatar">Avatar Şəkil Linki (URL)</label>
+              <input type="text" id="profAvatar" class="form-control" placeholder="https://... və ya /assets/avatar-donika.parker.jpg">
+            </div>
+
+            <div class="form-group full">
+              <label for="profBio">Bio / Haqqınızda</label>
+              <textarea id="profBio" class="form-control" placeholder="Qısa məlumat, təsvir və ya şüarınız..."></textarea>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Rəng Mövzusu (Theme)</label>
+            <div id="themeOptions" class="theme-options">
+              <div class="theme-pill active" data-theme="lavender">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#f3edfc,#7c3aed)"></div>
+                Lavender
+              </div>
+              <div class="theme-pill" data-theme="sky">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#eaf4fc,#0284c7)"></div>
+                Sky Blue
+              </div>
+              <div class="theme-pill" data-theme="rose">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fdf0f2,#e11d48)"></div>
+                Dusty Rose
+              </div>
+              <div class="theme-pill" data-theme="emerald">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#ecfdf5,#059669)"></div>
+                Emerald
+              </div>
+              <div class="theme-pill" data-theme="sunset">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fff7ed,#ea580c)"></div>
+                Sunset
+              </div>
+              <div class="theme-pill" data-theme="dark">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#0f172a,#1e293b)"></div>
+                Dark Onyx
+              </div>
+              <div class="theme-pill" data-theme="minimal">
+                <div class="theme-preview-circle" style="background:linear-gradient(135deg,#fafafa,#e5e5e5)"></div>
+                Minimal
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:24px;">
+            <label style="font-size:15px;margin-bottom:12px;">Sosial Şəbəkələr</label>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="socInstagram">Instagram</label>
+                <input type="url" id="socInstagram" class="form-control" placeholder="https://instagram.com/...">
+              </div>
+              <div class="form-group">
+                <label for="socYoutube">YouTube</label>
+                <input type="url" id="socYoutube" class="form-control" placeholder="https://youtube.com/@...">
+              </div>
+              <div class="form-group">
+                <label for="socTiktok">TikTok</label>
+                <input type="url" id="socTiktok" class="form-control" placeholder="https://tiktok.com/@...">
+              </div>
+              <div class="form-group">
+                <label for="socTwitter">X / Twitter</label>
+                <input type="url" id="socTwitter" class="form-control" placeholder="https://x.com/...">
+              </div>
+              <div class="form-group">
+                <label for="socLinkedin">LinkedIn</label>
+                <input type="url" id="socLinkedin" class="form-control" placeholder="https://linkedin.com/in/...">
+              </div>
+              <div class="form-group">
+                <label for="socWebsite">Şəxsi Vebsayt</label>
+                <input type="url" id="socWebsite" class="form-control" placeholder="https://yourwebsite.com">
+              </div>
+              <div class="form-group full">
+                <label for="socEmail">Əlaqə E-poçtu</label>
+                <input type="email" id="socEmail" class="form-control" placeholder="contact@example.com">
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" id="saveProfileBtn" class="btn-primary" style="margin-top:12px;">
+            Dəyişiklikləri yadda saxla
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Right Column: Live Phone Mockup Preview -->
+    <div class="preview-pane">
+      <div class="preview-header">
+        <span class="preview-title">Canlı Önizləmə</span>
+        <button id="copyUrlBtn" class="copy-link-btn">Linki kopyala</button>
+      </div>
+
+      <div class="phone-mockup">
+        <div class="phone-notch"></div>
+        <iframe id="previewIframe" class="phone-iframe" title="Canlı səhifə önizləməsi"></iframe>
+      </div>
+    </div>
+  </main>
+
+  <!-- Add/Edit Link Modal -->
+  <div id="linkModal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalHeading" class="modal-title">Yeni Link Əlavə Et</h3>
+        <button id="closeModalBtn" class="close-btn">&times;</button>
+      </div>
+
+      <form id="linkForm">
+        <input type="hidden" id="editLinkId">
+        <div class="form-group">
+          <label for="linkTitle">Başlıq</label>
+          <input type="text" id="linkTitle" class="form-control" placeholder="Məs: Portfolio Vebsaytım" required>
+        </div>
+
+        <div class="form-group">
+          <label for="linkUrl">Keçid (URL)</label>
+          <input type="url" id="linkUrl" class="form-control" placeholder="https://example.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="linkIcon">İkon / Emoji</label>
+          <input type="text" id="linkIcon" class="form-control" placeholder="🔗, 🌐, 📦, 🎬, 💼, 📸" value="🔗">
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+          <button type="button" id="cancelModalBtn" class="btn-secondary">Ləğv et</button>
+          <button type="submit" id="saveLinkBtn" class="btn-primary">Yadda saxla</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Dəyişikliklər saxlanıldı!</div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
